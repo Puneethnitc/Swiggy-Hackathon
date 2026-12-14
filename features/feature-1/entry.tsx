@@ -1,45 +1,147 @@
 "use client";
 
-import { Card } from "@/shared/ui/primitives/card";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { clientEnv } from "@/shared/config/env";
+import { formatPaise } from "@/shared/lib/money";
+import { MenuUploader, type ScanPhase } from "@/features/feature-1/components/menu-uploader";
+import { ScanHistory } from "@/features/feature-1/components/scan-history";
+import { ScanResults } from "@/features/feature-1/components/scan-results";
+import { prepareMenuImage, type PreparedMenuImage } from "@/features/feature-1/lib/image";
+import {
+  findCachedScan,
+  readScanHistory,
+  saveScanHistory,
+  type ScanHistoryEntry,
+} from "@/features/feature-1/lib/local-history";
+import type { ScanResult } from "@/features/feature-1/lib/schema";
+import { analyzeMenuImage } from "@/features/feature-1/server/analyze-menu";
 
 export default function MessPassEntry({ subpath }: { subpath: string[] }) {
+  const [phase, setPhase] = useState<ScanPhase>("idle");
+  const [progress, setProgress] = useState(0);
+  const [image, setImage] = useState<PreparedMenuImage | null>(null);
+  const [result, setResult] = useState<ScanResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<ScanHistoryEntry[]>([]);
+  const historyFirst = subpath[0] === "history";
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setHistory(readScanHistory()));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const handleFile = async (file: File) => {
+    setPhase("preparing");
+    setProgress(0);
+    setImage(null);
+    setResult(null);
+    setError(null);
+    try {
+      const prepared = await prepareMenuImage(file, setProgress);
+      setImage(prepared);
+      setPhase("ready");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The photo could not be prepared.");
+      setPhase("error");
+    }
+  };
+
+  const scan = async (forceRefresh = false) => {
+    if (!image) return;
+    setPhase("analyzing");
+    setError(null);
+    setResult(null);
+
+    if (!forceRefresh) {
+      const cached = findCachedScan(image.hash);
+      if (cached) {
+        setResult(cached);
+        setPhase("complete");
+        return;
+      }
+    }
+
+    try {
+      const now = new Date();
+      const response = await analyzeMenuImage({
+        imageDataUrl: image.dataUrl,
+        imageHash: image.hash,
+        localMinutes: now.getHours() * 60 + now.getMinutes(),
+        forceRefresh,
+      });
+      if (!response.ok) {
+        setError(response.error.message);
+        setPhase("error");
+        return;
+      }
+      setResult(response.result);
+      setHistory(saveScanHistory(response.result));
+      setPhase("complete");
+    } catch {
+      setError("The scan was interrupted. Check your connection and retry; your preview is safe.");
+      setPhase("error");
+    }
+  };
+
+  const retake = () => {
+    setImage(null);
+    setResult(null);
+    setError(null);
+    setProgress(0);
+    setPhase("idle");
+  };
+
+  const selectHistory = (selected: ScanResult) => {
+    setImage(null);
+    setError(null);
+    setResult(selected);
+    setPhase("complete");
+  };
+
+  const historySection = <ScanHistory entries={history} onSelect={selectHistory} />;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <span className="rounded-pill bg-primary-soft px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-primary-strong">
-            Phase 1 stub
-          </span>
-          <h1 className="mt-3 text-3xl font-bold">MessPass</h1>
-          <p className="mt-2 max-w-2xl text-muted">
-            Mess menu photo in, three Escape Deals under ₹120 out. This module is
-            mounted by the shared shell; Dev A builds the flow inside{" "}
-            <code className="rounded bg-surface-raised px-1.5 py-0.5 text-xs">
-              features/feature-1/
-            </code>
-            .
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="max-w-2xl">
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-pill bg-primary-soft px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-primary-strong">MessPass</span>
+            <span className="rounded-pill border border-border bg-surface-raised px-3 py-1 text-[11px] font-medium text-muted">
+              ≤ {formatPaise(clientEnv.escapeMaxPricePaise)} · ≤ {clientEnv.escapeMaxEtaMinutes} min
+            </span>
+          </div>
+          <h1 className="mt-3 text-3xl font-black tracking-tight">Escape the predictable plate.</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
+            Scan the mess menu. We score the weakest meal window and find exactly three nearby dishes worth ordering together.
           </p>
         </div>
-        <span className="rounded-pill border border-border bg-surface-raised px-3 py-1.5 text-xs font-medium text-muted">
-          /messpass{subpath.length ? `/${subpath.join("/")}` : ""}
-        </span>
-      </div>
+        <Link href={historyFirst ? "/messpass" : "/messpass/history"} className="rounded-pill border border-border bg-surface-raised px-4 py-2 text-sm font-semibold text-muted hover:border-primary/40 hover:text-primary-strong">
+          {historyFirst ? "Scan menu" : "History"}
+        </Link>
+      </header>
 
-      <Card className="bg-surface-raised">
-        <h2 className="text-lg font-semibold">What Phase 2 will add here</h2>
-        <ul className="mt-3 grid gap-2 text-sm text-muted sm:grid-cols-2">
-          <li>Camera/file capture with client compression</li>
-          <li>NIM vision parse into strict MessMenu JSON</li>
-          <li>Mess score for the current meal window</li>
-          <li>Exactly three deals at or under the price cap</li>
-          <li>&quot;Order with friends&quot; URL handoff</li>
-          <li>Scan history cached by image SHA-256</li>
-        </ul>
-        <p className="mt-4 rounded-xl bg-primary-soft px-3 py-2 text-xs text-primary-strong">
-          Shared wrappers are ready: `shared/nim` for the photo and
-          `shared/mcp/tools/food.ts` for the deals query.
-        </p>
-      </Card>
+      {historyFirst ? historySection : null}
+
+      <MenuUploader
+        image={image}
+        phase={phase}
+        progress={progress}
+        error={error}
+        onFile={handleFile}
+        onScan={() => void scan()}
+        onRetake={retake}
+      />
+
+      {result ? (
+        <ScanResults
+          result={result}
+          retrying={phase === "analyzing"}
+          onRetry={image ? () => void scan(true) : undefined}
+        />
+      ) : null}
+
+      {!historyFirst ? historySection : null}
     </div>
   );
 }

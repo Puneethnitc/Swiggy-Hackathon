@@ -1,0 +1,64 @@
+import { z } from "zod";
+import { SCAN_HISTORY_LIMIT } from "@/features/feature-1/lib/constants";
+import {
+  scanResultSchema,
+  type ScanResult,
+} from "@/features/feature-1/lib/schema";
+
+const STORAGE_KEY = "messpass.scan-history.v1";
+const historyEntrySchema = z.object({ result: scanResultSchema }).strict();
+export type ScanHistoryEntry = z.infer<typeof historyEntrySchema>;
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+function browserStorage(): StorageLike | null {
+  return typeof window === "undefined" ? null : window.localStorage;
+}
+
+export function readScanHistory(
+  storage: StorageLike | null = browserStorage(),
+): ScanHistoryEntry[] {
+  if (!storage) return [];
+  try {
+    const raw: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((entry) => historyEntrySchema.safeParse(entry))
+      .flatMap((parsed) => (parsed.success ? [parsed.data] : []))
+      .slice(0, SCAN_HISTORY_LIMIT);
+  } catch {
+    return [];
+  }
+}
+
+export function findCachedScan(
+  imageHash: string,
+  storage?: StorageLike | null,
+): ScanResult | null {
+  const entry = readScanHistory(storage).find(
+    ({ result }) => result.imageHash === imageHash,
+  );
+  return entry ? { ...entry.result, cached: true } : null;
+}
+
+export function saveScanHistory(
+  result: ScanResult,
+  storage: StorageLike | null = browserStorage(),
+): ScanHistoryEntry[] {
+  const entry = { result: { ...result, cached: false } };
+  const entries = [
+    entry,
+    ...readScanHistory(storage).filter(
+      ({ result: previous }) => previous.imageHash !== result.imageHash,
+    ),
+  ].slice(0, SCAN_HISTORY_LIMIT);
+  try {
+    storage?.setItem(STORAGE_KEY, JSON.stringify(entries));
+  } catch {
+    // Private browsing/quota failures must not block the scan itself.
+  }
+  return entries;
+}
