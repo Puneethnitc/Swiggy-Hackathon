@@ -334,7 +334,7 @@ export const MOCK_DISHES: MockDish[] = [
 
 export const MOCK_ADDRESS = {
   id: "addr_campus_hostel_a",
-  addressLine: "Hostel Block A, Demo Institute of Technology, Bengaluru 560001",
+  addressLine: "Hostel Block A, Institute of Technology, Bengaluru 560001",
   phoneNumber: "0000000000",
   addressCategory: "Hostel",
   addressTag: "Block A",

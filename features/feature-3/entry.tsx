@@ -13,7 +13,7 @@ export default function ComingSoonEntry({ subpath }: { subpath: string[] }) {
           <h1 className="mt-3 text-3xl font-bold">Coming Soon</h1>
           <p className="mt-2 max-w-2xl text-muted">
             The third tab is deliberately reserved. It stays a placeholder until
-            the two demo features are merged and rehearsed.
+            the two product features are merged and rehearsed.
           </p>
         </div>
         <span className="rounded-pill border border-border bg-surface-raised px-3 py-1.5 text-xs font-medium text-muted">

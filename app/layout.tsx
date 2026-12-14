@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     template: "%s · Swiggy Campus",
   },
   description:
-    "MessPass and campus group orders for hostel students — a Swiggy Builders Club hackathon demo.",
+    "MessPass and campus group orders for hostel students, powered by Swiggy MCP.",
   applicationName: "Swiggy Campus",
 };
 

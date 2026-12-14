@@ -28,7 +28,7 @@ export async function signInWithCampusPass(
   });
 
   if (!parsed.success) {
-    return { status: "error", message: "Fill in your college email and demo OTP." };
+    return { status: "error", message: "Fill in your college email and access code." };
   }
 
   const config = getAuthConfig();

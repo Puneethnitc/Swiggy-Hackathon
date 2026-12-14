@@ -30,7 +30,7 @@ async function getDemoCampus(db: ServiceClient): Promise<{
   if (error) throw new Error(`Campus lookup failed: ${error.message}`);
   if (!data) {
     throw new Error(
-      `Campus "${slug}" is missing. Run \`npx supabase db reset\` to reseed the demo.`,
+      `Campus "${slug}" is missing. Run \`npx supabase db reset\` to reseed local data.`,
     );
   }
   return data;
@@ -79,7 +79,7 @@ async function resolveProfile(
       });
     if (createError || !created.user) {
       throw new Error(
-        `Could not create the demo auth user: ${createError?.message ?? "unknown error"}`,
+        `Could not create the campus auth user: ${createError?.message ?? "unknown error"}`,
       );
     }
     userId = created.user.id;
@@ -96,7 +96,7 @@ async function resolveProfile(
   if (anyProfile) {
     if (anyProfile.campus_id !== campus.id) {
       throw new Error(
-        "This demo account belongs to another campus. Use a campus email for the demo campus.",
+        "This account belongs to another campus. Use an email for the selected campus.",
       );
     }
     return anyProfile as ProfileRecord;
@@ -116,7 +116,7 @@ async function resolveProfile(
     .single();
   if (insertError || !inserted) {
     throw new Error(
-      `Could not create the demo profile: ${insertError?.message ?? "unknown error"}`,
+      `Could not create the campus profile: ${insertError?.message ?? "unknown error"}`,
     );
   }
   return inserted as ProfileRecord;
@@ -178,7 +178,7 @@ export async function ensureActorSession(): Promise<SessionResult> {
       return {
         ok: false,
         reason: "error",
-        message: linkError?.message ?? "Could not mint a demo session.",
+        message: linkError?.message ?? "Could not mint a campus session.",
       };
     }
 
@@ -193,7 +193,7 @@ export async function ensureActorSession(): Promise<SessionResult> {
         ok: false,
         reason: "error",
         message:
-          verifyError?.message ?? "Supabase did not return a demo session.",
+          verifyError?.message ?? "Supabase did not return a campus session.",
       };
     }
 

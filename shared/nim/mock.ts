@@ -4,7 +4,7 @@
  */
 
 export const MOCK_MENU_JSON = JSON.stringify({
-  messName: "Hostel Mess — Demo",
+  messName: "Hostel Mess",
   day: "Monday",
   meals: [
     {
@@ -30,5 +30,5 @@ export const MOCK_MENU_JSON = JSON.stringify({
 export function mockNimResponse(hasImage: boolean): string {
   return hasImage
     ? MOCK_MENU_JSON
-    : JSON.stringify({ text: "Mock NIM response (demo mode)." });
+    : JSON.stringify({ text: "Local NIM response." });
 }

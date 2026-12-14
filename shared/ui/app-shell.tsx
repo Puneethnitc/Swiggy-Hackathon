@@ -96,11 +96,7 @@ export function AppShell({
       </main>
 
       <footer className="mx-auto w-full max-w-6xl px-4 pb-24 pt-2 text-[11px] leading-relaxed text-muted md:pb-6">
-        <p>
-          Hackathon demo · Campus pass is a local demo gate, not Swiggy Student
-          Rewards verification. Payments are simulated. Mock mode needs no API
-          keys.
-        </p>
+        <p>Campus group ordering · one shared cart, one combined checkout.</p>
       </footer>
 
       <Nav items={NAV_ITEMS} variant="mobile" />

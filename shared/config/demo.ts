@@ -3,14 +3,14 @@
  * `supabase/seed.sql`.
  */
 
-export const CAMPUS_PASS_LABEL = "Campus pass (demo)";
+export const CAMPUS_PASS_LABEL = "Campus Pass";
 
 export const DEMO_CAMPUS = {
   id: "00000000-0000-4000-8000-00000000c001",
-  name: "Demo Institute of Technology",
+  name: "Institute of Technology",
   slug: "demo-campus",
   emailDomains: [".edu", ".ac.in"],
-  address: "Hostel Block A, Demo Institute of Technology, Bengaluru 560001",
+  address: "Hostel Block A, Institute of Technology, Bengaluru 560001",
   lat: 12.9716,
   lng: 77.5946,
 } as const;

@@ -63,7 +63,7 @@ export function validateCampusPass(
     };
   }
   if (input.otp.trim() !== config.expectedOtp) {
-    return { ok: false, error: "That demo OTP does not match." };
+    return { ok: false, error: "That access code does not match." };
   }
 
   return {

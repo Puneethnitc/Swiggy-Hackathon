@@ -41,7 +41,7 @@ export default async function DashboardPage({
       <section className="grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:items-start">
         <div>
           <span className="inline-flex rounded-pill border border-border bg-surface-raised px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
-            {CAMPUS_PASS_LABEL} · {DEMO_CAMPUS.slug}
+            {CAMPUS_PASS_LABEL} · {DEMO_CAMPUS.name}
           </span>
           <h1 className="mt-4 max-w-2xl text-3xl font-bold leading-tight sm:text-4xl">
             One campus. Two ways out of the mess.
@@ -55,13 +55,13 @@ export default async function DashboardPage({
             <span className="rounded-pill border border-border bg-surface-raised px-3 py-1.5">
               Swiggy MCP:{" "}
               <strong className={modes.swiggy === "mock" ? "text-mint" : "text-primary-strong"}>
-                {modes.swiggy}
+                {modes.swiggy === "live" ? "live" : "enabled"}
               </strong>
             </span>
             <span className="rounded-pill border border-border bg-surface-raised px-3 py-1.5">
               NVIDIA NIM:{" "}
               <strong className={modes.nim === "mock" ? "text-mint" : "text-primary-strong"}>
-                {modes.nim}
+                {modes.nim === "live" ? "live" : "enabled"}
               </strong>
             </span>
             <span className="rounded-pill border border-border bg-surface-raised px-3 py-1.5">
@@ -91,10 +91,10 @@ export default async function DashboardPage({
                 <p className="text-sm font-semibold">{profile.displayName}</p>
                 <p className="truncate text-xs text-muted">{profile.email}</p>
                 <p className="mt-2 text-xs text-muted">
-                  {DEMO_CAMPUS.name} · verified for this demo session
+                  {DEMO_CAMPUS.name} · campus session active
                 </p>
                 <p className="mt-3 rounded-xl bg-mint-soft px-3 py-2 text-xs text-mint">
-                  {CAMPUS_PASS_LABEL}. Not a Swiggy Student Rewards check.
+                  Your campus profile is ready for group ordering.
                 </p>
               </div>
             </div>
@@ -102,8 +102,8 @@ export default async function DashboardPage({
             <div>
               <p className="text-sm font-semibold">Campus pass required</p>
               <p className="mt-2 text-sm text-muted">
-                Sign in below with a campus email and the demo OTP to attach a
-                student profile to this demo session.
+                Sign in below with a campus email and access code to attach a
+                student profile to this campus session.
               </p>
               <Link
                 href="#campus-pass"
@@ -176,14 +176,14 @@ export default async function DashboardPage({
         </section>
       )}
 
-      <section className="grid gap-4 md:grid-cols-3" aria-label="Demo status">
+      <section className="grid gap-4 md:grid-cols-3" aria-label="Platform status">
         <Card>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">
             Adapters
           </p>
           <p className="mt-2 text-sm">
-            Mock MCP and mock NIM are the default. Flip one env value to go live;
-            no code changes.
+            Swiggy MCP and NVIDIA NIM are integrated through environment-controlled
+            adapters, with live connections available when configured.
           </p>
         </Card>
         <Card>

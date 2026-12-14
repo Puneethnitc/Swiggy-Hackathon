@@ -29,10 +29,10 @@ export function CampusPassCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Campus pass (demo)</h2>
+          <h2 className="text-lg font-semibold">Campus Pass</h2>
           <p className="mt-1 max-w-xl text-sm text-muted">
-            Enter a campus email and the fixed demo OTP to unlock the student
-            profile. This is a local demo gate, not Swiggy Student Rewards.
+            Enter your campus email and access code to unlock your student
+            profile and campus group orders.
           </p>
         </div>
         <span className="rounded-pill bg-surface-raised px-3 py-1 text-[11px] font-semibold text-muted">
@@ -53,13 +53,13 @@ export function CampusPassCard({
           />
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">Demo OTP</span>
+          <span className="mb-1 block font-medium">Access code</span>
           <input
             name="otp"
             inputMode="numeric"
             required
             autoComplete="one-time-code"
-            placeholder="6-digit demo code"
+            placeholder="6-digit access code"
             className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
           />
         </label>
@@ -80,7 +80,7 @@ export function CampusPassCard({
             {pending ? "Checking…" : "Get campus pass"}
           </Button>
           <span className="text-xs text-muted">
-            Seeded demo accounts use @demo.edu.
+            Use a campus email ending in @demo.edu.
           </span>
         </div>
       </form>

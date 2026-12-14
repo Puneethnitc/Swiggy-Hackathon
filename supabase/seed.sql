@@ -7,10 +7,10 @@
 insert into public.campuses (id, name, slug, email_domains, address, lat, lng)
 values (
   '00000000-0000-4000-8000-00000000c001',
-  'Demo Institute of Technology',
+  'Institute of Technology',
   'demo-campus',
   array['.edu', '.ac.in'],
-  'Hostel Block A, Demo Institute of Technology, Bengaluru 560001',
+  'Hostel Block A, Institute of Technology, Bengaluru 560001',
   12.9716,
   77.5946
 )
