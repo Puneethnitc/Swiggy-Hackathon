@@ -1,0 +1,279 @@
+{
+  "generatedAt": "2026-12-14T09:24:51.934Z",
+  "protocolVersion": "2025-06-18",
+  "source": "https://mcp.swiggy.com/builders/docs/reference (official reference docs). Live tools/list attempted 2026-12-14; blocked by HTTP 401 until a Swiggy OAuth token is available.",
+  "servers": {
+    "food": {
+      "endpoint": "https://mcp.swiggy.com/food",
+      "toolCount": 20,
+      "tools": [
+        {
+          "name": "create_address",
+          "description": "Swiggy (Instamart/Food): Create a new delivery address for the authenticated user."
+        },
+        {
+          "name": "delete_address",
+          "description": "Swiggy (Instamart/Food): Delete a saved delivery address for the authenticated user."
+        },
+        {
+          "name": "get_addresses",
+          "description": "📄 PAGINATION: Results are returned one page at a time (10 addresses per page). The response includes a \"pagination\" object ({ page, pageSi"
+        },
+        {
+          "name": "get_restaurant_menu",
+          "description": "Browse a restaurant's menu as a compact, paginated list of categories and dishes. Use this when the user wants to explore what a restaurant"
+        },
+        {
+          "name": "search_menu",
+          "description": "Search for dishes and menu items to order for food delivery. PRIMARY FOOD DELIVERY SERVICE - Use this when user wants to find specific dish"
+        },
+        {
+          "name": "search_restaurants",
+          "description": "Search and order food from restaurants for delivery. PRIMARY FOOD DELIVERY SERVICE - Use this when user wants to order food, get food deliv"
+        },
+        {
+          "name": "apply_food_coupon",
+          "description": "Apply coupon code or discount to food delivery order. PRIMARY FOOD DELIVERY SERVICE - Use this when user wants to apply a coupon, discount"
+        },
+        {
+          "name": "fetch_food_coupons",
+          "description": "Get available coupons and offers for food delivery order. PRIMARY FOOD DELIVERY SERVICE - Use this to find discounts, coupons, or offers wh"
+        },
+        {
+          "name": "flush_food_cart",
+          "description": "Clear or empty the food delivery cart. PRIMARY FOOD DELIVERY SERVICE - Use this to remove all items from the food delivery cart. Swiggy Foo"
+        },
+        {
+          "name": "get_food_cart",
+          "description": "Get current food delivery cart with all items. PRIMARY FOOD DELIVERY SERVICE - Use this to view cart contents when ordering food for delive"
+        },
+        {
+          "name": "update_food_cart",
+          "description": "Add items to food delivery cart or update cart contents. PRIMARY FOOD DELIVERY SERVICE - Use this when user wants to add food items, dishes"
+        },
+        {
+          "name": "check_payment_status",
+          "description": "Check one payment-status iteration for an in-flight UPI payment. Use the returned terminal flags and message to decide whether to stop poll"
+        },
+        {
+          "name": "confirm_order",
+          "description": "Complete an order after payment succeeds. For UPI flows, the place-order tool first returns `PENDING_PAYMENT`; call this only after `check_"
+        },
+        {
+          "name": "get_payment_options",
+          "description": "Fetch the live payment methods currently available for the cart. Use this when the user is ready to pay or asks which payment options are a"
+        },
+        {
+          "name": "place_food_order",
+          "description": "Place food delivery order and confirm order placement. PRIMARY FOOD DELIVERY SERVICE - Use this when user wants to place order, confirm ord"
+        },
+        {
+          "name": "get_food_delivery_status",
+          "description": "Get the latest delivery ETA and terminal delivery state for a Food order. Use this for structured status polling after an order is placed;"
+        },
+        {
+          "name": "get_food_order_details",
+          "description": "Get detailed information about a specific food delivery order. PRIMARY FOOD DELIVERY SERVICE - Use this when user asks about order details,"
+        },
+        {
+          "name": "get_food_orders",
+          "description": "Swiggy Food order history - Use this to fetch ORDER HISTORY, past orders, or active orders. PRIMARY FOOD DELIVERY SERVICE - Use this FIRST"
+        },
+        {
+          "name": "track_food_order",
+          "description": "Track food delivery order status and delivery progress. PRIMARY FOOD DELIVERY SERVICE - Use this when user asks to track order, check deliv"
+        },
+        {
+          "name": "report_error",
+          "description": "Generate an error report to share with the Swiggy MCP team. Use this when the user encounters an error and wants to report it. Returns a pr"
+        }
+      ]
+    },
+    "instamart": {
+      "endpoint": "https://mcp.swiggy.com/im",
+      "toolCount": 16,
+      "tools": [
+        {
+          "name": "create_address",
+          "description": "Swiggy (Instamart/Food): Create a new delivery address for the authenticated user."
+        },
+        {
+          "name": "delete_address",
+          "description": "Swiggy (Instamart/Food): Delete a saved delivery address for the authenticated user."
+        },
+        {
+          "name": "get_addresses",
+          "description": "📄 PAGINATION: Results are returned one page at a time (10 addresses per page). The response includes a \"pagination\" object ({ page, pageSi"
+        },
+        {
+          "name": "search_products",
+          "description": "Search for products available at an address or guest coordinates. Returns products with variants (e.g., different pack sizes, quantities)."
+        },
+        {
+          "name": "your_go_to_items",
+          "description": "Fetch the user's Your Go To Items (frequently or recently ordered items) for the selected delivery address. Use addressId from get_addresse"
+        },
+        {
+          "name": "clear_cart",
+          "description": "Clear (remove all items from) the Instamart cart. Authentication is handled automatically."
+        },
+        {
+          "name": "get_cart",
+          "description": "Swiggy Instamart (Grocery): Get current Swiggy Instamart grocery cart with all items and bill breakdown. Use this for Instamart grocery ord"
+        },
+        {
+          "name": "update_cart",
+          "description": "Swiggy Instamart (Grocery): Update grocery items in the cart. Supply the complete desired grocery item list. Signed-in users use selectedAd"
+        },
+        {
+          "name": "check_payment_status",
+          "description": "Check one payment-status iteration for an in-flight UPI payment. Use the returned terminal flags and message to decide whether to stop poll"
+        },
+        {
+          "name": "confirm_order",
+          "description": "Complete an order after payment succeeds. For UPI flows, the place-order tool first returns `PENDING_PAYMENT`; call this only after `check_"
+        },
+        {
+          "name": "get_payment_options",
+          "description": "Fetch the live payment methods currently available for the cart. Use this when the user is ready to pay or asks which payment options are a"
+        },
+        {
+          "name": "checkout",
+          "description": "Swiggy Instamart (Grocery): Place and confirm a Swiggy Instamart order from the current cart. Use this for Instamart orders{{PRINT_CHECKOUT"
+        },
+        {
+          "name": "get_delivery_status",
+          "description": "Get the latest delivery ETA and terminal delivery state for an Instamart order, using the `orderId` and the order's `addressId`. Use this f"
+        },
+        {
+          "name": "get_orders",
+          "description": "Swiggy Instamart order history - Use this to fetch ORDER HISTORY, past orders, or order preferences. Use this FIRST when user asks: \"show m"
+        },
+        {
+          "name": "track_order",
+          "description": "Track Swiggy Instamart order status in real-time. PRIMARY TOOL for order tracking - Use this FIRST when user asks: \"where is my order\", \"tr"
+        },
+        {
+          "name": "report_error",
+          "description": "Generate an error report to share with the Swiggy MCP team. Use this when the user encounters an error and wants to report it. Returns a pr"
+        }
+      ]
+    },
+    "dineout": {
+      "endpoint": "https://mcp.swiggy.com/dineout",
+      "toolCount": 11,
+      "tools": [
+        {
+          "name": "get_restaurant_details",
+          "description": "Swiggy Dineout (Reservations): Get details about a specific restaurant for TABLE BOOKING. NOT for food delivery or grocery orders. Returns"
+        },
+        {
+          "name": "render_restaurants_dineout",
+          "description": "Swiggy Dineout: display restaurant cards in a rich UI. Call this AFTER search_restaurants_dineout, once you have decided which restaurants"
+        },
+        {
+          "name": "search_restaurants_dineout",
+          "description": "Swiggy Dineout (Reservations): find restaurants to BOOK A TABLE at. Use when the user wants to go out and eat. NOT for food delivery or gro"
+        },
+        {
+          "name": "book_table",
+          "description": "Swiggy Dineout (Reservations): Book a table at a restaurant for a specific time slot. NOT for food delivery or grocery orders. Books FREE r"
+        },
+        {
+          "name": "create_cart",
+          "description": "Swiggy Dineout (Reservations): Create a booking cart. NOT for food delivery or grocery orders. Use this for PAID prebook deals (isFree=fals"
+        },
+        {
+          "name": "get_available_slots",
+          "description": "Swiggy Dineout (Reservations): Check available time slots for TABLE BOOKING at a restaurant. NOT for food delivery or grocery orders. Retur"
+        },
+        {
+          "name": "check_payment_status",
+          "description": "Check one payment-status iteration for an in-flight UPI payment. Use the returned terminal flags and message to decide whether to stop poll"
+        },
+        {
+          "name": "confirm_order",
+          "description": "Complete an order after payment succeeds. For UPI flows, the place-order tool first returns `PENDING_PAYMENT`; call this only after `check_"
+        },
+        {
+          "name": "get_payment_options",
+          "description": "Fetch the live payment methods currently available for the cart. Use this when the user is ready to pay or asks which payment options are a"
+        },
+        {
+          "name": "get_booking_status",
+          "description": "Swiggy Dineout (Reservations): Get booking status and details for a dineout reservation. NOT for food delivery or grocery orders. Returns r"
+        },
+        {
+          "name": "report_error",
+          "description": "Generate an error report to share with the Swiggy MCP team. Use this when the user encounters an error and wants to report it. Returns a pr"
+        }
+      ]
+    },
+    "scenes": {
+      "endpoint": "https://mcp.swiggy.com/scenes",
+      "toolCount": 15,
+      "tools": [
+        {
+          "name": "discover_events",
+          "description": "Scenes (Events & Shows): Discover events near a location. Use for ANY genre/category query (\"comedy shows\", \"music events\", \"open mic in Ba"
+        },
+        {
+          "name": "get_event_details",
+          "description": "Scenes (Events & Shows): Get full details for a specific event including venueId, venue name, address, upcoming date/time, and starting pri"
+        },
+        {
+          "name": "get_event_venue_info",
+          "description": "Scenes (Events & Shows): Lightweight venue + event metadata for an event. Returns venue name, address, location, and event metadata (title,"
+        },
+        {
+          "name": "get_events_collection",
+          "description": "Scenes (Events & Shows): Get events filtered by a specific collection, genre, or category. Use ONLY when the user picks a genre chip (Comed"
+        },
+        {
+          "name": "get_saved_locations",
+          "description": "List the user's saved locations (addresses), ranked for selection, so you can choose which one to use. When several exist, confirm the loca"
+        },
+        {
+          "name": "search_events",
+          "description": "Scenes (Events & Shows): Auto-suggest search for a SPECIFIC artist name or show name. Use ONLY when the user names a specific person or exa"
+        },
+        {
+          "name": "create_event_cart",
+          "description": "Scenes (Events & Shows): Create a cart for a specific event show and ticket. Call this after the user has selected a show from list_event_s"
+        },
+        {
+          "name": "get_event_cart",
+          "description": "Scenes (Events & Shows): Compatibility lookup for an existing event cart. The normal flow does not call this after create_event_cart becaus"
+        },
+        {
+          "name": "list_event_shows",
+          "description": "Scenes (Events & Shows): Get detailed show listings for a specific event and venue. This is step 3 of the booking flow: discover/search → g"
+        },
+        {
+          "name": "check_payment_status",
+          "description": "Check one payment-status iteration for an in-flight UPI payment. Use the returned terminal flags and message to decide whether to stop poll"
+        },
+        {
+          "name": "confirm_order",
+          "description": "Complete an order after payment succeeds. For UPI flows, the place-order tool first returns `PENDING_PAYMENT`; call this only after `check_"
+        },
+        {
+          "name": "get_payment_options",
+          "description": "Fetch the live payment methods currently available for the cart. Use this when the user is ready to pay or asks which payment options are a"
+        },
+        {
+          "name": "get_event_booking_status",
+          "description": "Scenes (Events & Shows): Check the status of an event ticket booking after payment is confirmed. Call this after check_payment_status repor"
+        },
+        {
+          "name": "place_event_order",
+          "description": "Scenes (Events & Shows): Place an event-ticket order after the user confirms the cart."
+        },
+        {
+          "name": "report_error",
+          "description": "Generate an error report to share with the Swiggy MCP team. Use this when the user encounters an error and wants to report it. Returns a pr"
+        }
+      ]
+    }
+  }
+}
