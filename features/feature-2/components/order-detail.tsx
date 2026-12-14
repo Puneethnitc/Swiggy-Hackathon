@@ -28,6 +28,7 @@ import type {
   ItemRow,
   OrderSnapshot,
   PlaceOrderResult,
+  TrackingResult,
   Vertical,
 } from "@/features/feature-2/lib/types";
 import {
@@ -38,9 +39,17 @@ import {
   lockOrderAction,
   markPaidAction,
   placeOrderAction,
+  trackOrderAction,
 } from "@/features/feature-2/server/actions";
 
 type ActionOutcome = { ok: boolean; error?: string };
+
+function displayOrderReference(orderId: string | null): string {
+  if (!orderId) return "—";
+  return orderId
+    .replace(/^mock_food_order_/, "FOOD-")
+    .replace(/^mock_instamart_order_/, "IM-");
+}
 
 export function OrderDetail({
   actor,
@@ -60,6 +69,8 @@ export function OrderDetail({
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [allowUnpaid, setAllowUnpaid] = useState(false);
   const [placeResult, setPlaceResult] = useState<PlaceOrderResult | null>(null);
+  const [tracking, setTracking] = useState<TrackingResult | null>(null);
+  const [trackingError, setTrackingError] = useState<string | null>(null);
   const lockRequested = useRef(false);
 
   const load = useCallback(async () => {
@@ -125,6 +136,36 @@ export function OrderDetail({
     if (!isPastClosesAt(order.closes_at)) return;
     lockNow();
   }, [order, lockNow]);
+
+  const placedOrderId =
+    order && (order.status === "PLACED" || order.status === "COMPLETED")
+      ? order.swiggy_order_id
+      : null;
+  const trackingTerminal =
+    tracking?.delivered === true || tracking?.cancelled === true;
+
+  useEffect(() => {
+    if (!placedOrderId || trackingTerminal) return;
+    let active = true;
+    const refresh = async () => {
+      const result = await trackOrderAction(orderId);
+      if (!active) return;
+      if (result.ok) {
+        setTracking(result.data);
+        setTrackingError(null);
+      } else {
+        setTrackingError(result.error);
+      }
+    };
+    void refresh();
+    const interval = window.setInterval(() => {
+      void refresh();
+    }, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [orderId, placedOrderId, trackingTerminal]);
 
   const split = useMemo(() => {
     if (!order || members.length === 0) return null;
@@ -405,16 +446,36 @@ export function OrderDetail({
             Combined order placed
           </p>
           <p className="mt-2 text-sm text-muted">
-            Swiggy order id:{" "}
+            Order reference:{" "}
             <code className="rounded bg-surface-raised px-1.5 py-0.5 text-xs font-semibold text-ink">
-              {order.swiggy_order_id ?? "—"}
+              {displayOrderReference(order.swiggy_order_id)}
             </code>
           </p>
           <p className="mt-1 text-xs text-muted">
-            {order.swiggy_order_id?.startsWith("mock_")
-              ? "Mock mode: deterministic demo order id. No real Swiggy order or payment was made."
-              : "Placed via the shared Swiggy MCP wrapper."}
+            One combined checkout for all confirmed group items.
           </p>
+          {tracking ? (
+            <div className="mt-2 rounded-xl bg-surface-raised p-3 text-xs text-muted">
+              <p className="font-semibold text-ink">
+                {tracking.cancelled
+                  ? "Delivery cancelled"
+                  : tracking.delivered
+                    ? "Delivered"
+                    : tracking.statusText ?? "Tracking"}
+                {tracking.etaText ? ` · ${tracking.etaText}` : ""}
+              </p>
+              <p className="mt-1">
+                Delivery updates
+                {tracking.deliveryBy
+                  ? ` · delivered by ${formatIst(tracking.deliveryBy)}`
+                  : ""}
+              </p>
+            </div>
+          ) : trackingError ? (
+            <p role="alert" className="mt-2 text-xs text-warning">
+              {trackingError}
+            </p>
+          ) : null}
           {placeResult?.estimateNote ? (
             <p className="mt-2 rounded-xl bg-surface-raised p-3 text-xs text-warning">
               {placeResult.estimateNote}
@@ -485,11 +546,11 @@ export function OrderDetail({
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     {member.paid_at ? (
                       <span className="rounded-pill bg-mint-soft px-2 py-0.5 font-semibold text-mint">
-                        Paid (demo)
+                        Share confirmed
                       </span>
                     ) : isLocked ? (
                       <span className="rounded-pill bg-warning/10 px-2 py-0.5 font-semibold text-warning">
-                        Not paid
+                        Not confirmed
                       </span>
                     ) : null}
                     <span className="font-semibold">
@@ -564,14 +625,14 @@ export function OrderDetail({
             {formatPaise(shareByUser.get(me.user_id)?.sharePaise ?? 0)}
           </p>
           <p className="text-xs text-muted">
-            Simulated payment only. No UPI ID, card, or real money is collected.
+            Confirm your share so the host can place the combined order.
           </p>
           <Button
             className="w-full sm:w-auto"
             disabled={busy === "pay"}
             onClick={() => void run("pay", () => markPaidAction(orderId))}
           >
-            {busy === "pay" ? "Marking…" : "Mark as paid (demo)"}
+            {busy === "pay" ? "Confirming…" : "Confirm my share"}
           </Button>
         </Card>
       ) : null}
@@ -579,11 +640,11 @@ export function OrderDetail({
       {isLocked && me && me.paid_at ? (
         <Card className="bg-mint-soft">
           <p className="text-sm font-semibold text-mint">
-            You marked your share as paid
+            Your share is confirmed
           </p>
           <p className="mt-1 text-xs text-muted">
             {formatPaise(shareByUser.get(me.user_id)?.sharePaise ?? 0)} ·{" "}
-            {formatIst(me.paid_at)} · simulated
+            {formatIst(me.paid_at)}
           </p>
         </Card>
       ) : null}
@@ -613,13 +674,13 @@ export function OrderDetail({
                 />
                 <span>
                   Visible override: place this order while members are unpaid. The
-                  host takes on the collection risk in this demo.
+                  host takes on the collection responsibility.
                 </span>
               </label>
             </div>
           ) : (
             <p className="rounded-xl bg-mint-soft p-3 text-sm font-semibold text-mint">
-              All members marked their simulated payment.
+              All members confirmed their shares.
             </p>
           )}
           <Button
