@@ -1,11 +1,17 @@
 import { randomUUID } from "node:crypto";
+import { getDemoModes } from "@/shared/config/env";
+import { DEMO_CAMPUS } from "@/shared/config/demo";
 import { formatPaise } from "@/shared/lib/money";
 import {
+  getFoodCart,
+  getFoodDeliveryStatus,
   placeFoodOrder,
   updateFoodCart,
 } from "@/shared/mcp/tools/food";
 import {
   checkoutInstamart,
+  getInstamartCart,
+  trackInstamartOrder,
   updateInstamartCart,
 } from "@/shared/mcp/tools/instamart";
 import { getSupabaseServiceClient } from "@/shared/supabase/server";
@@ -27,6 +33,7 @@ import type {
   OrderRow,
   PaidResult,
   PlaceOrderResult,
+  TrackingResult,
   Vertical,
 } from "@/features/feature-2/lib/types";
 import {
@@ -195,6 +202,7 @@ export async function createOrderForActor(
     vertical: input.vertical,
     storeId: input.storeId,
     storeName: input.storeName,
+    addressId: input.addressId,
   });
 
   const now = Date.now();
@@ -425,7 +433,7 @@ export async function markPaidForActor(
   if (order.status !== "LOCKED") {
     throw new FeatureError(
       "NOT_LOCKED",
-      "Payments open after the cart locks.",
+      "Share confirmation opens after the cart locks.",
     );
   }
   await requireMembership(db, orderId, actor);
@@ -448,7 +456,7 @@ export async function markPaidForActor(
   }
 
   const paidAt = new Date().toISOString();
-  const paymentRef = `demo-pay-${randomUUID().slice(0, 8)}`;
+  const paymentRef = `share-${randomUUID().slice(0, 8)}`;
   const { error } = await db
     .from("group_order_members")
     .update({ paid_at: paidAt, payment_ref: paymentRef })
@@ -525,7 +533,7 @@ export async function placeOrderForActor(
         .join(", ") || `${unpaid.length} member(s)`;
     throw new FeatureError(
       "UNPAID",
-      `${label} still need to mark payment. Tick the visible override to place anyway.`,
+      `${label} still need to confirm their share. Tick the visible override to place anyway.`,
     );
   }
 
@@ -554,6 +562,10 @@ export async function placeOrderForActor(
     (total, line) => total + line.unitPricePaise * line.qty,
     0,
   );
+  const expectedQty = validation.lines.reduce(
+    (total, line) => total + line.qty,
+    0,
+  );
 
   let swiggyOrderId: string;
   let statusText: string;
@@ -563,7 +575,7 @@ export async function placeOrderForActor(
   let etaText: string | undefined;
 
   if (order.vertical === "food") {
-    const cart = await updateFoodCart({
+    await updateFoodCart({
       restaurantId: order.store_id,
       restaurantName: order.store_name,
       addressId,
@@ -572,15 +584,22 @@ export async function placeOrderForActor(
         quantity: line.qty,
       })),
     });
-    if (cart.itemTotalPaise !== expectedItemTotal) {
+    // Confirm the live cart before placing; the update response is not proof
+    // of what Swiggy will actually charge.
+    const cart = await getFoodCart({
+      addressId,
+      restaurantName: order.store_name,
+    });
+    const confirmedQty = cart.items.reduce((total, item) => total + item.qty, 0);
+    if (cart.itemTotalPaise !== expectedItemTotal || confirmedQty !== expectedQty) {
       throw new FeatureError(
         "PRICE_CHANGED",
-        `Swiggy's cart item total is ${formatPaise(cart.itemTotalPaise)}, not the expected ${formatPaise(expectedItemTotal)}. Nothing was placed; re-add the items.`,
+        `Swiggy's confirmed cart is ${formatPaise(cart.itemTotalPaise)} for ${confirmedQty} item(s), not the expected ${formatPaise(expectedItemTotal)} for ${expectedQty}. Nothing was placed; re-add the items.`,
       );
     }
     const placed = await placeFoodOrder({
       addressId,
-      noteToRestaurant: "Campus group order (demo)",
+      noteToRestaurant: "Campus group order",
     });
     swiggyOrderId = placed.orderId;
     statusText = placed.status;
@@ -592,7 +611,7 @@ export async function placeOrderForActor(
     const catalogById = new Map(
       catalog.items.map((item) => [item.catalogItemId, item]),
     );
-    const cart = await updateInstamartCart({
+    await updateInstamartCart({
       selectedAddressId: addressId,
       items: validation.lines.map((line) => {
         const item = catalogById.get(line.catalogItemId);
@@ -609,10 +628,12 @@ export async function placeOrderForActor(
         };
       }),
     });
-    if (cart.itemTotalPaise !== expectedItemTotal) {
+    const cart = await getInstamartCart();
+    const confirmedQty = cart.items.reduce((total, item) => total + item.qty, 0);
+    if (cart.itemTotalPaise !== expectedItemTotal || confirmedQty !== expectedQty) {
       throw new FeatureError(
         "PRICE_CHANGED",
-        `Swiggy's cart item total is ${formatPaise(cart.itemTotalPaise)}, not the expected ${formatPaise(expectedItemTotal)}. Nothing was placed; re-add the items.`,
+        `Swiggy's confirmed cart is ${formatPaise(cart.itemTotalPaise)} for ${confirmedQty} item(s), not the expected ${formatPaise(expectedItemTotal)} for ${expectedQty}. Nothing was placed; re-add the items.`,
       );
     }
     const placed = await checkoutInstamart({ addressId });
@@ -661,5 +682,42 @@ export async function placeOrderForActor(
     totalPaise: cartTotal,
     etaText,
     estimateNote,
+  };
+}
+
+export async function trackOrderForActor(
+  db: Db,
+  actor: Actor,
+  orderId: string,
+): Promise<TrackingResult> {
+  const order = await getOrderOrThrow(db, orderId, actor);
+  await requireMembership(db, orderId, actor);
+  if (order.status !== "PLACED" && order.status !== "COMPLETED") {
+    throw new FeatureError(
+      "STATE",
+      "Delivery tracking starts after the combined order is placed.",
+    );
+  }
+  if (!order.swiggy_order_id) {
+    throw new FeatureError("STATE", "This order has no Swiggy order id yet.");
+  }
+
+  const status =
+    order.vertical === "food"
+      ? await getFoodDeliveryStatus({ orderId: order.swiggy_order_id })
+      : await trackInstamartOrder({
+          orderId: order.swiggy_order_id,
+          lat: DEMO_CAMPUS.lat,
+          lng: DEMO_CAMPUS.lng,
+        });
+
+  return {
+    mode: getDemoModes().swiggy,
+    statusText: status.statusText,
+    etaText: status.etaText,
+    delivered: status.delivered,
+    cancelled: status.cancelled,
+    deliveryBy: status.deliveryBy,
+    pollIntervalSec: status.pollIntervalSec,
   };
 }

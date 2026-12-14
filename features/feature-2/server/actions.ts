@@ -1,12 +1,15 @@
 "use server";
 
 import { z } from "zod";
+import { getDemoModes } from "@/shared/config/env";
 import { getSupabaseServiceClient } from "@/shared/supabase/server";
 import type {
   Actor,
   ActionResult,
+  CommerceContext,
   CreateOrderInput,
   CreatedOrder,
+  DishHit,
   LockResult,
   PaidResult,
   PlaceOrderResult,
@@ -14,11 +17,14 @@ import type {
   SimpleResult,
   StoreCatalog,
   StoreOption,
+  TrackingResult,
   Vertical,
 } from "@/features/feature-2/lib/types";
 import {
+  listSavedAddresses,
   listStores,
   loadCatalog,
+  searchCampusDishes,
   toMcpMessage,
 } from "@/features/feature-2/server/catalog";
 import { ensureActorSession, resolveActor } from "@/features/feature-2/server/session";
@@ -33,6 +39,7 @@ import {
   markPaidForActor,
   placeOrderForActor,
   sweepExpiredForActor,
+  trackOrderForActor,
 } from "@/features/feature-2/server/orders";
 
 type Db = ReturnType<typeof getSupabaseServiceClient>;
@@ -48,6 +55,7 @@ const createOrderSchema = z.object({
   deliveryLocation: z.string().trim().min(5).max(200),
   timerMinutes: z.union([z.literal(15), z.literal(20), z.literal(30)]),
   deliveryFeePaise: z.number().int().min(0).max(100_000),
+  addressId: idSchema.optional(),
   initialItem: z
     .object({ catalogItemId: idSchema })
     .optional(),
@@ -57,6 +65,17 @@ const catalogSchema = z.object({
   vertical: verticalSchema,
   storeId: idSchema,
   storeName: z.string().trim().max(120).optional(),
+  addressId: idSchema.optional(),
+});
+
+const storeSearchSchema = z.object({
+  addressId: idSchema.optional(),
+  query: z.string().trim().min(2).max(60).optional(),
+});
+
+const dishSearchSchema = z.object({
+  query: z.string().trim().min(2).max(60),
+  addressId: idSchema.optional(),
 });
 
 const qtySchema = z.object({
@@ -105,14 +124,44 @@ export async function ensureSession(): Promise<SessionResult> {
   return ensureActorSession();
 }
 
+export async function getCommerceContextAction(): Promise<
+  ActionResult<CommerceContext>
+> {
+  return withActor(async () => ({
+    addresses: await listSavedAddresses(),
+    mcp: { mode: getDemoModes().swiggy },
+  }));
+}
+
 export async function listStoresAction(
   vertical: Vertical,
+  options: { addressId?: string; query?: string } = {},
 ): Promise<ActionResult<StoreOption[]>> {
-  const parsed = verticalSchema.safeParse(vertical);
-  if (!parsed.success) {
+  const parsedVertical = verticalSchema.safeParse(vertical);
+  const parsedOptions = storeSearchSchema.safeParse(options);
+  if (!parsedVertical.success || !parsedOptions.success) {
     return { ok: false, code: "VALIDATION", error: "Pick Food or Instamart." };
   }
-  return withActor(async () => listStores(parsed.data));
+  return withActor(async () =>
+    listStores(parsedVertical.data, parsedOptions.data),
+  );
+}
+
+export async function searchDishesAction(input: {
+  query: string;
+  addressId?: string;
+}): Promise<ActionResult<DishHit[]>> {
+  const parsed = dishSearchSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: "Enter at least 2 characters to search Swiggy dishes.",
+    };
+  }
+  return withActor(async () =>
+    searchCampusDishes(parsed.data.query, parsed.data.addressId),
+  );
 }
 
 export async function getCatalogAction(input: {
@@ -230,5 +279,17 @@ export async function placeOrderAction(input: {
   }
   return withActor(async (actor, db) =>
     placeOrderForActor(db, actor, parsed.data),
+  );
+}
+
+export async function trackOrderAction(
+  orderId: string,
+): Promise<ActionResult<TrackingResult>> {
+  const parsed = uuidSchema.safeParse(orderId);
+  if (!parsed.success) {
+    return { ok: false, code: "VALIDATION", error: "That order link is invalid." };
+  }
+  return withActor(async (actor, db) =>
+    trackOrderForActor(db, actor, parsed.data),
   );
 }

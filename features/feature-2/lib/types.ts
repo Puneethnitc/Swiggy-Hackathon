@@ -34,6 +34,41 @@ export interface CatalogItem {
   skuId?: string;
 }
 
+export interface AddressOption {
+  id: string;
+  label: string;
+  addressLine: string;
+}
+
+export interface DishHit {
+  itemId: string;
+  name: string;
+  pricePaise: number;
+  storeId: string;
+  storeName: string;
+  vertical: "food";
+  isVeg?: boolean;
+}
+
+export interface TrackingResult {
+  mode: "mock" | "live";
+  statusText?: string;
+  etaText?: string;
+  delivered: boolean;
+  cancelled: boolean;
+  deliveryBy?: string;
+  pollIntervalSec?: number;
+}
+
+export interface McpStatus {
+  mode: "mock" | "live";
+}
+
+export interface CommerceContext {
+  addresses: AddressOption[];
+  mcp: McpStatus;
+}
+
 export interface StoreCatalog {
   storeId: string;
   storeName: string;
@@ -106,6 +141,7 @@ export interface CreateOrderInput {
   deliveryLocation: string;
   timerMinutes: number;
   deliveryFeePaise: number;
+  addressId?: string;
   initialItem?: { catalogItemId: string };
 }
 

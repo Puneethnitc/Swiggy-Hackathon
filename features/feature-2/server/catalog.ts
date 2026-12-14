@@ -3,6 +3,7 @@ import { McpError } from "@/shared/mcp/errors";
 import {
   getAddresses,
   getRestaurantMenu,
+  searchDishes,
   searchRestaurants,
 } from "@/shared/mcp/tools/food";
 import { searchProducts } from "@/shared/mcp/tools/instamart";
@@ -11,19 +12,26 @@ import {
   DEMO_INSTAMART_STORE,
 } from "@/features/feature-2/lib/fixtures";
 import type {
+  AddressOption,
   CatalogItem,
+  DishHit,
   StoreCatalog,
   StoreOption,
   Vertical,
 } from "@/features/feature-2/lib/types";
 
+const DEFAULT_FOOD_QUERY = "biryani";
+const DEFAULT_INSTAMART_QUERY = "snacks";
+const MAX_STORES = 12;
+const MAX_DISHES = 20;
+
 export function toMcpMessage(error: unknown): string {
   if (error instanceof McpError) {
     if (error.code === "RATE_LIMITED") {
-      return "Swiggy is rate-limiting the demo (429). Wait a few seconds and retry.";
+      return "Swiggy is rate-limiting requests (429). Wait a few seconds and retry.";
     }
     if (error.code === "AUTH_REQUIRED") {
-      return "Live Swiggy MCP needs an OAuth token. Keep SWIGGY_MCP_MODE=mock for the demo.";
+      return "Live Swiggy MCP needs an OAuth connection. Use the local commerce adapter for this environment.";
     }
     if (error.code === "TIMEOUT" || error.code === "UNAVAILABLE") {
       return "Swiggy did not respond. Check the connection and retry.";
@@ -35,20 +43,31 @@ export function toMcpMessage(error: unknown): string {
 
 export async function listStores(
   vertical: Vertical,
+  options: { addressId?: string; query?: string } = {},
 ): Promise<StoreOption[]> {
   if (vertical === "instamart") return [DEMO_INSTAMART_STORE];
 
   try {
-    const result = await searchRestaurants({ query: "" });
-    const stores = result.restaurants.map((restaurant) => ({
-      id: restaurant.id,
-      name: restaurant.name,
-      vertical: "food" as const,
-      etaMinutes: restaurant.etaMinutes,
-    }));
+    const addressId = options.addressId ?? (await resolveAddressId());
+    const result = await searchRestaurants({
+      query: options.query?.trim() || DEFAULT_FOOD_QUERY,
+      addressId,
+    });
+    const stores = result.restaurants
+      .filter((restaurant) => restaurant.id !== "")
+      .map((restaurant) => ({
+        id: restaurant.id,
+        name: restaurant.name,
+        vertical: "food" as const,
+        etaMinutes: restaurant.etaMinutes,
+      }))
+      .slice(0, MAX_STORES);
     if (stores.length > 0) return stores;
   } catch (error) {
     if (getMcpConfig().mode === "live") throw error;
+  }
+  if (getMcpConfig().mode === "live") {
+    throw new Error("Swiggy returned no campus restaurants right now.");
   }
   return DEMO_FOOD_STORES;
 }
@@ -57,9 +76,15 @@ export async function loadCatalog(input: {
   vertical: Vertical;
   storeId: string;
   storeName?: string;
+  addressId?: string;
 }): Promise<StoreCatalog> {
+  const addressId = input.addressId ?? (await resolveAddressId());
+
   if (input.vertical === "food") {
-    const menu = await getRestaurantMenu({ restaurantId: input.storeId });
+    const menu = await getRestaurantMenu({
+      restaurantId: input.storeId,
+      addressId,
+    });
     if (menu.restaurant.id !== input.storeId) {
       throw new Error("Unknown restaurant. Pick a store from the list.");
     }
@@ -82,7 +107,10 @@ export async function loadCatalog(input: {
     };
   }
 
-  const products = await searchProducts({ query: "" });
+  const products = await searchProducts({
+    query: DEFAULT_INSTAMART_QUERY,
+    addressId,
+  });
   const items: CatalogItem[] = products.flatMap((product) =>
     product.variants
       .filter((variant) => variant.inStock && variant.pricePaise >= 0)
@@ -106,6 +134,39 @@ export async function loadCatalog(input: {
     vertical: "instamart",
     items,
   };
+}
+
+export async function listSavedAddresses(): Promise<AddressOption[]> {
+  const addresses = await getAddresses();
+  return addresses
+    .filter((address) => address.id !== "")
+    .map((address) => ({
+      id: address.id,
+      label: address.label,
+      addressLine: address.addressLine,
+    }));
+}
+
+export async function searchCampusDishes(
+  query: string,
+  addressId?: string,
+): Promise<DishHit[]> {
+  const dishes = await searchDishes({
+    query,
+    addressId: addressId ?? (await resolveAddressId()),
+  });
+  return dishes
+    .filter((dish) => dish.id !== "" && dish.restaurantId !== "")
+    .slice(0, MAX_DISHES)
+    .map((dish) => ({
+      itemId: dish.id,
+      name: dish.name,
+      pricePaise: dish.pricePaise,
+      storeId: dish.restaurantId,
+      storeName: dish.restaurantName || "Restaurant",
+      vertical: "food" as const,
+      isVeg: dish.isVeg,
+    }));
 }
 
 export async function resolveAddressId(): Promise<string> {
