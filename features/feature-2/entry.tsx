@@ -1,50 +1,171 @@
 "use client";
 
-import { Card } from "@/shared/ui/primitives/card";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { clientEnv } from "@/shared/config/env";
+import { getSupabaseBrowserClient } from "@/shared/supabase/browser";
+import { Button, buttonStyles } from "@/shared/ui/primitives/button";
+import { EmptyState } from "@/shared/ui/primitives/empty-state";
+import { ErrorState } from "@/shared/ui/primitives/error-state";
+import { Skeleton } from "@/shared/ui/primitives/skeleton";
+import { CampusGate } from "@/features/feature-2/components/campus-gate";
+import { CreateOrder } from "@/features/feature-2/components/create-order";
+import { Discovery } from "@/features/feature-2/components/discovery";
+import { OrderDetail } from "@/features/feature-2/components/order-detail";
+import type { Actor, SessionResult } from "@/features/feature-2/lib/types";
+import { ensureSession } from "@/features/feature-2/server/actions";
+
+type BootState =
+  | { status: "loading" }
+  | { status: "signed-out" }
+  | { status: "error"; message: string }
+  | { status: "ready"; actor: Actor };
+
+type ReadySession = Extract<SessionResult, { ok: true }>;
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function navigate(path: string): void {
+  window.location.assign(path);
+}
 
 export default function GroupOrdersEntry({ subpath }: { subpath: string[] }) {
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <span className="rounded-pill bg-mint-soft px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-mint">
-            Phase 1 stub
-          </span>
-          <h1 className="mt-3 text-3xl font-bold">Campus Group Orders</h1>
-          <p className="mt-2 max-w-2xl text-muted">
-            Discover students ordering from the same campus, join their cart,
-            split delivery, and place one combined Swiggy order. Dev B builds the
-            flow inside{" "}
-            <code className="rounded bg-surface-raised px-1.5 py-0.5 text-xs">
-              features/feature-2/
-            </code>
-            .
-          </p>
-        </div>
-        <span className="rounded-pill border border-border bg-surface-raised px-3 py-1.5 text-xs font-medium text-muted">
-          /group-orders{subpath.length ? `/${subpath.join("/")}` : ""}
-        </span>
-      </div>
+  const [boot, setBoot] = useState<BootState>({ status: "loading" });
 
-      <Card className="bg-surface-raised">
-        <h2 className="text-lg font-semibold">What Phase 2 will add here</h2>
-        <ul className="mt-3 grid gap-2 text-sm text-muted sm:grid-cols-2">
-          <li>Campus feed of active orders</li>
-          <li>Join/leave and a shared cart</li>
-          <li>Server-authoritative timer and lock</li>
-          <li>Exact paise split with remainder to host</li>
-          <li>Simulated, clearly labeled payments</li>
-          <li>Host places one combined MCP order</li>
-        </ul>
-        <p className="mt-4 rounded-xl bg-mint-soft px-3 py-2 text-xs text-mint">
-          Supabase clients, RLS, realtime publication, and the MCP cart wrappers
-          are pre-wired. Phase 2 accepts the MessPass handoff only through{" "}
-          <code>
-            /group-orders/new?storeId=&amp;storeName=&amp;itemId=&amp;itemName=&amp;price=
-          </code>
-          .
-        </p>
-      </Card>
-    </div>
+  const establish = useCallback(async (session: ReadySession) => {
+    const supabase = getSupabaseBrowserClient();
+    const { error } = await supabase.auth.setSession({
+      access_token: session.accessToken,
+      refresh_token: session.refreshToken,
+    });
+    if (error) throw new Error(error.message);
+    setBoot({ status: "ready", actor: session.actor });
+  }, []);
+
+  const bootSession = useCallback(
+    async (showLoading = true) => {
+      if (showLoading) setBoot({ status: "loading" });
+      const result = await ensureSession();
+      if (!result.ok) {
+        if (result.reason === "no-campus-pass") {
+          try {
+            await getSupabaseBrowserClient().auth.signOut();
+          } catch {
+            // The browser client may be unconfigured; the gate still explains it.
+          }
+          setBoot({ status: "signed-out" });
+          return;
+        }
+        setBoot({
+          status: "error",
+          message: result.message ?? "Campus session setup failed.",
+        });
+        return;
+      }
+      try {
+        await establish(result);
+      } catch (error) {
+        setBoot({
+          status: "error",
+          message:
+            error instanceof Error
+              ? error.message
+              : "Could not start the campus data session.",
+        });
+      }
+    },
+    [establish],
+  );
+
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      void bootSession();
+    });
+  }, [bootSession]);
+
+  useEffect(() => {
+    if (boot.status !== "signed-out") return;
+    const timer = setInterval(async () => {
+      const result = await ensureSession();
+      if (result.ok) {
+        try {
+          await establish(result);
+        } catch {
+          // Keep polling; the gate shows the retry path.
+        }
+      }
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [boot.status, establish]);
+
+  if (boot.status === "loading") {
+    return (
+      <div className="space-y-4" aria-busy="true">
+        <h1 className="text-2xl font-bold">Campus Group Orders</h1>
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-48 w-full" />
+        <Skeleton className="h-28 w-full" />
+      </div>
+    );
+  }
+
+  if (boot.status === "signed-out") {
+    return (
+      <CampusGate
+        domains={clientEnv.campusEmailDomains}
+        onCheck={() => void bootSession(true)}
+      />
+    );
+  }
+
+  if (boot.status === "error") {
+    return (
+      <ErrorState
+        title="Campus group orders could not start"
+        description={boot.message}
+        action={
+          <Button onClick={() => void bootSession()}>Try again</Button>
+        }
+      />
+    );
+  }
+
+  if (boot.status !== "ready") return null;
+  const actor = boot.actor;
+
+  if (subpath.length === 0) {
+    return <Discovery actor={actor} />;
+  }
+
+  if (subpath.length === 1 && subpath[0] === "new") {
+    return (
+      <CreateOrder
+        actor={actor}
+        onCreated={(orderId) => navigate(`/group-orders/${orderId}`)}
+      />
+    );
+  }
+
+  if (subpath.length === 1 && UUID_PATTERN.test(subpath[0])) {
+    return (
+      <OrderDetail
+        actor={actor}
+        orderId={subpath[0]}
+        onExit={() => navigate("/group-orders")}
+      />
+    );
+  }
+
+  return (
+    <EmptyState
+      title="That group order screen does not exist"
+      description="Use the campus feed to find an active order or start a new one."
+      action={
+        <Link href="/group-orders" className={buttonStyles("primary", "md")}>
+          Back to campus orders
+        </Link>
+      }
+    />
   );
 }
