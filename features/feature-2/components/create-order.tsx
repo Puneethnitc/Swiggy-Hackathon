@@ -15,10 +15,19 @@ import {
   TIMER_OPTIONS,
 } from "@/features/feature-2/lib/fixtures";
 import { parseHandoff, type HandoffPrefill } from "@/features/feature-2/lib/handoff";
-import type { Actor, StoreOption, Vertical } from "@/features/feature-2/lib/types";
+import type {
+  Actor,
+  AddressOption,
+  DishHit,
+  McpStatus,
+  StoreOption,
+  Vertical,
+} from "@/features/feature-2/lib/types";
 import {
   createOrderAction,
+  getCommerceContextAction,
   listStoresAction,
+  searchDishesAction,
 } from "@/features/feature-2/server/actions";
 
 export function CreateOrder({
@@ -30,6 +39,10 @@ export function CreateOrder({
 }) {
   const [handoff, setHandoff] = useState<HandoffPrefill | null>(null);
   const [vertical, setVertical] = useState<Vertical>("food");
+  const [address, setAddress] = useState<AddressOption | null | undefined>(
+    undefined,
+  );
+  const [mcp, setMcp] = useState<McpStatus | null>(null);
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [storesLoading, setStoresLoading] = useState(true);
   const [storeId, setStoreId] = useState("");
@@ -44,6 +57,10 @@ export function CreateOrder({
     orderId: string;
     warning: string;
   } | null>(null);
+  const [dishQuery, setDishQuery] = useState("");
+  const [dishes, setDishes] = useState<DishHit[]>([]);
+  const [dishSearching, setDishSearching] = useState(false);
+  const [pickedDish, setPickedDish] = useState<HandoffPrefill | null>(null);
 
   const live = useLiveSync({
     campusId: actor.campusId,
@@ -59,9 +76,38 @@ export function CreateOrder({
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(async () => {
+      const result = await getCommerceContextAction();
+      if (!active) return;
+      if (result.ok) {
+        const first = result.data.addresses[0] ?? null;
+        setAddress(first);
+        setMcp(result.data.mcp);
+        if (first) {
+          setLocation((current) =>
+            current === DEMO_CAMPUS.address
+              ? `${first.label}, ${first.addressLine}`
+              : current,
+          );
+        }
+      } else {
+        setAddress(null);
+        setError(result.error);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (address === undefined) return;
+    let active = true;
+    void Promise.resolve().then(async () => {
       if (!active) return;
       setStoresLoading(true);
-      const result = await listStoresAction(vertical);
+      const result = await listStoresAction(vertical, {
+        addressId: address?.id,
+      });
       if (!active) return;
       setStoresLoading(false);
       if (!result.ok) {
@@ -71,9 +117,7 @@ export function CreateOrder({
       }
       setStores(result.data);
       setStoreId((current) => {
-        if (current && result.data.some((store) => store.id === current)) {
-          return current;
-        }
+        if (current) return current;
         if (handoff?.vertical === vertical) return handoff.storeId;
         return result.data[0]?.id ?? "";
       });
@@ -81,33 +125,72 @@ export function CreateOrder({
     return () => {
       active = false;
     };
-  }, [vertical, handoff]);
+  }, [vertical, handoff, address]);
 
+  const prefill = pickedDish ?? handoff;
   const storeOptions = useMemo(() => {
     const options = [...stores];
     if (
-      handoff &&
-      handoff.vertical === vertical &&
-      !options.some((store) => store.id === handoff.storeId)
+      prefill &&
+      prefill.vertical === vertical &&
+      !options.some((store) => store.id === prefill.storeId)
     ) {
       options.unshift({
-        id: handoff.storeId,
-        name: handoff.storeName ?? "MessPass store",
-        vertical: handoff.vertical,
+        id: prefill.storeId,
+        name: prefill.storeName ?? "Selected restaurant",
+        vertical: prefill.vertical,
       });
     }
     return options;
-  }, [stores, handoff, vertical]);
+  }, [stores, prefill, vertical]);
 
   const selectedStore = storeOptions.find((store) => store.id === storeId);
-  const handoffMatchesStore =
-    handoff !== null && handoff.storeId === storeId && handoff.itemId !== undefined;
+  const prefillMatchesStore =
+    prefill !== null && prefill.storeId === storeId && prefill.itemId !== undefined;
 
   const changeVertical = (next: Vertical) => {
     setVertical(next);
+    setStoreId("");
+    setPickedDish(null);
+    setDishes([]);
     setFeeRupees(next === "food" ? "25" : "19");
     setError(null);
   };
+
+  async function handleDishSearch() {
+    const query = dishQuery.trim();
+    if (query.length < 2) {
+      setError("Enter at least 2 characters to search dishes.");
+      return;
+    }
+    setDishSearching(true);
+    setError(null);
+    const result = await searchDishesAction({ query, addressId: address?.id });
+    setDishSearching(false);
+    if (!result.ok) {
+      setError(result.error);
+      setDishes([]);
+      return;
+    }
+    setDishes(result.data);
+  }
+
+  function pickDish(dish: DishHit) {
+    setPickedDish({
+      storeId: dish.storeId,
+      storeName: dish.storeName,
+      itemId: dish.itemId,
+      itemName: dish.name,
+      pricePaise: dish.pricePaise,
+      vertical: "food",
+    });
+    setVertical("food");
+    setStoreId(dish.storeId);
+    setFeeRupees("25");
+    setDishes([]);
+    setDishQuery("");
+    setError(null);
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -141,8 +224,9 @@ export function CreateOrder({
       deliveryLocation: location.trim(),
       timerMinutes,
       deliveryFeePaise,
-      initialItem: handoffMatchesStore && handoff?.itemId
-        ? { catalogItemId: handoff.itemId }
+      addressId: address?.id,
+      initialItem: prefillMatchesStore && prefill?.itemId
+        ? { catalogItemId: prefill.itemId }
         : undefined,
     });
     setSubmitting(false);
@@ -192,18 +276,28 @@ export function CreateOrder({
         subtitle="One store, one shared cart. Students on your campus can join without a link."
         backHref="/group-orders"
         backLabel="Campus orders"
-        actions={<LiveBadge mode={live.mode} onRetry={live.retry} />}
+        actions={
+          <>
+            {mcp?.mode === "live" ? (
+              <span className="inline-flex items-center gap-1.5 rounded-pill border border-mint/30 bg-mint-soft px-3 py-1 text-[11px] font-semibold text-mint">
+                <span className="size-1.5 rounded-pill bg-mint" aria-hidden="true" />
+                Swiggy MCP · live
+              </span>
+            ) : null}
+            <LiveBadge mode={live.mode} onRetry={live.retry} />
+          </>
+        }
       />
 
-      {handoff?.itemId ? (
+      {prefill?.itemId ? (
         <Card className="bg-primary-soft">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-primary-strong">
-            Prefilled from MessPass
+            {pickedDish ? "Selected from Swiggy search" : "Prefilled from MessPass"}
           </p>
           <p className="mt-1 text-sm font-semibold">
-            {handoff.itemName ?? "Selected item"}
-            {handoff.pricePaise !== undefined
-              ? ` · ${formatPaise(handoff.pricePaise)}`
+            {prefill.itemName ?? "Selected item"}
+            {prefill.pricePaise !== undefined
+              ? ` · ${formatPaise(prefill.pricePaise)}`
               : ""}
           </p>
           <p className="mt-1 text-xs text-muted">
@@ -247,6 +341,78 @@ export function CreateOrder({
               ))}
             </div>
           </div>
+
+          {address !== undefined ? (
+            <div className="rounded-xl border border-border bg-surface-raised p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                Swiggy delivery address
+              </p>
+              {address ? (
+                <>
+                  <p className="mt-1 text-sm font-semibold">{address.label}</p>
+                  <p className="mt-0.5 text-xs text-muted">{address.addressLine}</p>
+                </>
+              ) : (
+                <p className="mt-1 text-xs text-muted">
+                  No saved Swiggy address was returned. Use the common campus
+                  address below as the delivery label.
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          {vertical === "food" ? (
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <input
+                  value={dishQuery}
+                  onChange={(event) => setDishQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      void handleDishSearch();
+                    }
+                  }}
+                  placeholder="Search Swiggy dishes, e.g. paneer roll"
+                  aria-label="Search Swiggy dishes"
+                  className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={dishSearching}
+                  onClick={() => void handleDishSearch()}
+                >
+                  {dishSearching ? "Searching…" : "Search"}
+                </Button>
+              </div>
+              {dishes.length > 0 ? (
+                <ul className="space-y-2">
+                  {dishes.map((dish) => (
+                    <li key={`${dish.storeId}:${dish.itemId}`}>
+                      <button
+                        type="button"
+                        onClick={() => pickDish(dish)}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left hover:border-primary"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium">
+                            {dish.name}
+                          </span>
+                          <span className="block truncate text-xs text-muted">
+                            {dish.storeName}
+                          </span>
+                        </span>
+                        <span className="text-sm font-semibold">
+                          {formatPaise(dish.pricePaise)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
 
           <label className="block text-sm">
             <span className="mb-1 block font-medium">
