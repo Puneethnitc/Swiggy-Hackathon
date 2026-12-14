@@ -8,27 +8,38 @@ If two documents disagree, stop and ask the lead. Do not guess.
 
 ## 0. Current state (read this first)
 
+**Phase 1 is complete.** The shell was merged to `main` and tagged `v0.1-shell` on 2026-12-14. Evidence, deviations, and command results live in `docs/phase-1-shell.md`.
+
 | Item | State |
 |------|-------|
-| `main` | Planning docs only: `AGENTS.md`, `PLAN.md`, `ARCHITECTURE.md`, `.env.example`, `.gitignore`, `HANDOFF.md` |
-| `feat/feature-1` | Same commit as `main` |
-| `feat/feature-2` | Same commit as `main` |
-| Next.js scaffold | **Not built yet** |
-| `shared/` | **Does not exist yet** |
-| Phase 1 tag | `v0.1-shell` **does not exist yet** |
+| `main` | Phase 1 shell complete, tag `v0.1-shell` |
+| `feat/feature-1` | Cut from `v0.1-shell`; feature stub only |
+| `feat/feature-2` | Cut from `v0.1-shell`; feature stub only |
+| Next.js scaffold | Present: App Router, TypeScript, Tailwind 4 |
+| `shared/` | Present: MCP/NIM adapters, Supabase, Campus Pass, UI shell |
+| Feature flows | **Not built** — both entry points are thin stubs |
+| Demo mode | Works with **no API keys** (`SWIGGY_MCP_MODE=mock`, `NVIDIA_NIM_MODE=mock`) |
 
-**Do not start feature implementation until Phase 1 exits.** Feature code built against an imagined shell will drift and cost more to merge than it saves.
+**Feature work can start now.** Dev A runs Prompt A and Dev B runs Prompt B in parallel (§11.2 and §11.3). Prompt 0 is archived.
 
-One developer is the **shared-core owner** and runs **Prompt 0** (§11.1). Once `v0.1-shell` is on `main`, the two feature owners run **Prompt A** and **Prompt B** in parallel.
+### 0.1 Known live-integration blockers (do not let these block features)
+
+| Blocker | Effect | Current path |
+|---------|--------|--------------|
+| No Swiggy OAuth access token | Live MCP calls and live `tools/list` return 401 | Develop against mocks; the live-manifest script is ready |
+| No `NVIDIA_API_KEY` | Live NIM calls return 401 | Develop against mock NIM; add the key before live rehearsal |
+| Local Realtime auth uses the service JWT | Browser-session realtime auth is limited | RLS is verified separately; demo uses seeded data + polling fallback |
+
+Feature work must not depend on these. Mock mode is the demo default; live mode is a rehearsal switch.
 
 | Role | Owns | Runs |
 |------|------|------|
-| Shared-core owner (one developer, Phase 1 only) | `app/`, `shared/`, `package.json`, root configs, `supabase/migrations/0001_init.sql` | Prompt 0 |
+| Shared-core owner (Phase 1 complete) | Approved shared changes only | — (Prompt 0 archived) |
 | Dev A | `features/feature-1/` | Prompt A |
 | Dev B | `features/feature-2/` | Prompt B |
-| Lead | docs, registry status, merges, Feature 3 | review + Phase 3 |
+| Lead | docs, registry status, merges, Feature 3, shared approvals | review + Phase 3 |
 
-Assign names before starting. Only one person is the shared-core owner at a time.
+Only the lead approves shared-contract changes now. Feature owners never edit `shared/` or `app/`.
 
 ---
 
@@ -184,9 +195,9 @@ Conflicts should only appear in `package.json`/lockfile or `.env.example`. If a 
 
 ---
 
-## 6. Phase 1 exit gate (shared-core owner)
+## 6. Phase 1 exit gate (met at `v0.1-shell`)
 
-Phase 1 is complete only when all of these are true:
+Met on 2026-12-14; evidence in `docs/phase-1-shell.md`. Re-check only after an approved shared change. The gate required all of:
 
 - Next.js app runs at `/`; `/messpass`, `/group-orders`, `/coming-soon` render inside the shell.
 - Registry has all three entries; Feature 1/2 stubs mount; Feature 3 shows "Coming Soon".
@@ -197,6 +208,8 @@ Phase 1 is complete only when all of these are true:
 - Client bundle contains no `nvapi-`, `service_role`, or MCP token.
 - Tag `v0.1-shell` exists and is pushed.
 - A short "shell is ready" note is posted with the tag and any deviations from `ARCHITECTURE.md`.
+
+At the tag: `typecheck`, `lint`, 36 tests, `build`, six-route smoke, secret scan, RLS check, and the two-client realtime check all passed. Live MCP and NIM remain blocked on credentials (§0.1).
 
 Feature owners must verify this gate before running their first prompt. If it fails, they stop and report; they do not scaffold shared code themselves.
 
@@ -278,9 +291,9 @@ Do not hide a failing test, a mock fallback, or a skipped acceptance criterion. 
 
 ## 11. First prompts (copy-paste)
 
-### 11.1 Prompt 0 — Shared-core owner
+### 11.1 Prompt 0 — Shared-core owner (archived)
 
-Run **only** if `v0.1-shell` is missing. One developer only.
+**Phase 1 is complete.** Use this only to rebuild the shell from scratch; do not run it against the current repo.
 
 ```text
 You are the shared-core owner for the SwiggyHack repo.
