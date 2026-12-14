@@ -11,6 +11,7 @@ const LEGUME_PATTERN = /\b(dal|sambar|rajma|chana|chole|chickpeas?|beans)\b/i;
 const CABBAGE_PATTERN = /\b(cabbage|patta gobi)\b/i;
 const FRY_PATTERN = /\b(fried|fry|pakora|pakoda|poori|bhatura|chips)\b/i;
 const STAPLE_PATTERN = /\b(rice|roti|chapati|phulka|curd|raita|salad|papad|pickle)\b/i;
+const COMPLETE_MEAL_PATTERN = /\b(biryani|thali|combo|bowl)\b/i;
 
 function proteins(meal: MessMeal): string[] {
   return Object.entries(PROTEIN_PATTERNS)
@@ -95,10 +96,11 @@ export function scoreMeal(meal: MessMeal, allMeals: MessMeal[]): MealScore {
       .filter((item) => !STAPLE_PATTERN.test(item))
       .map((item) => item.trim().toLowerCase()),
   );
-  if (nonStaples.size <= 1) {
+  const completeMeal = meal.items.some((item) => COMPLETE_MEAL_PATTERN.test(item));
+  if (!completeMeal && nonStaples.size <= 1) {
     score -= 12;
     signals.push("Low variety");
-  } else if (nonStaples.size === 2) {
+  } else if (!completeMeal && nonStaples.size === 2) {
     score -= 4;
     signals.push("Limited variety");
   }
