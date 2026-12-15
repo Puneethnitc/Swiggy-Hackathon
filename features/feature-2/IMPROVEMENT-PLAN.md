@@ -13,7 +13,7 @@ layer (restaurants, menus, items, cart, placement, tracking) comes from MCP.
 - **Cart totals:** item total, delivery fee, grand total
 - **Tracking:** status text, eta, delivered/cancelled, delivery by, poll interval
 
-## Phase A — Swiggy-style restaurant discovery (now)
+## Phase A — Swiggy-style restaurant discovery ✅ DONE
 
 Replace the plain `<select>` store picker with Swiggy-style restaurant cards:
 - Image, name, cuisines, rating, cost for two, eta, offer tag
@@ -22,18 +22,20 @@ Replace the plain `<select>` store picker with Swiggy-style restaurant cards:
 
 Files: `features/feature-2/lib/types.ts`, `features/feature-2/server/catalog.ts`,
 `features/feature-2/components/create-order.tsx`,
-new `features/feature-2/components/RestaurantCard.tsx`
+`features/feature-2/components/RestaurantCard.tsx`
 
-## Phase B — Swiggy-style menu browsing
+## Phase B — Swiggy-style menu browsing ✅ DONE
 
 Sectioned menu with item cards: image, name, price, description, veg badge,
-best-seller tag, `+` to add to shared cart. Members add to the host's bound
-store cart. Dish search prefill retained.
+best-seller tag, `+` to add to shared cart, qty stepper after adding.
+Members add to the host's bound store cart. Dish search prefill retained.
 
-Files: `features/feature-2/components/catalog-sheet.tsx` (existing) +
-new menu components
+Files: `features/feature-2/lib/types.ts`, `features/feature-2/server/catalog.ts`,
+`features/feature-2/components/MenuItemCard.tsx`,
+`features/feature-2/components/catalog-sheet.tsx`,
+`features/feature-2/components/order-detail.tsx`
 
-## Phase C — Cart drawer & checkout review
+## Phase C — Cart drawer & checkout review (next)
 
 Bottom-sheet/drawer with added items, qty adjust, item total, delivery fee,
 grand total. Host taps Review → confirms Swiggy cart line-by-line → Place order
