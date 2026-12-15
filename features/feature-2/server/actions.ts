@@ -7,6 +7,7 @@ import type {
   Actor,
   ActionResult,
   CommerceContext,
+  CombinedOrderReview,
   CreateOrderInput,
   CreatedOrder,
   DishHit,
@@ -38,6 +39,7 @@ import {
   lockOrderForActor,
   markPaidForActor,
   placeOrderForActor,
+  reviewCombinedOrderForActor,
   sweepExpiredForActor,
   trackOrderForActor,
 } from "@/features/feature-2/server/orders";
@@ -279,6 +281,18 @@ export async function placeOrderAction(input: {
   }
   return withActor(async (actor, db) =>
     placeOrderForActor(db, actor, parsed.data),
+  );
+}
+
+export async function reviewCombinedOrderAction(
+  orderId: string,
+): Promise<ActionResult<CombinedOrderReview>> {
+  const parsed = uuidSchema.safeParse(orderId);
+  if (!parsed.success) {
+    return { ok: false, code: "VALIDATION", error: "That order link is invalid." };
+  }
+  return withActor(async (actor, db) =>
+    reviewCombinedOrderForActor(db, actor, parsed.data),
   );
 }
 

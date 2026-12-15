@@ -26,6 +26,8 @@ import {
 } from "@/features/feature-2/lib/rules";
 import type {
   Actor,
+  CombinedOrderLine,
+  CombinedOrderReview,
   CreateOrderInput,
   CreatedOrder,
   ItemRow,
@@ -496,7 +498,233 @@ export async function cancelOrderForActor(
   }
 }
 
-export async function placeOrderForActor(
+/**
+ * Builds and confirms the commerce provider's cart for a locked group order,
+ * comparing it line by line against the group cart. Does not place the order;
+ * used both for host review and for the final confirm-and-place step.
+ */
+async function confirmSwiggyCart(
+  order: OrderRow,
+  validation: {
+    ok: true;
+    lines: { catalogItemId: string; qty: number; unitPricePaise: number }[];
+  },
+  addressId: string,
+): Promise<CombinedOrderReview> {
+  const expectedItemTotal = validation.lines.reduce(
+    (total, line) => total + line.unitPricePaise * line.qty,
+    0,
+  );
+  const expectedQty = validation.lines.reduce(
+    (total, line) => total + line.qty,
+    0,
+  );
+
+  let cart: {
+    items: Array<{
+      name: string;
+      qty: number;
+      unitPricePaise: number;
+      lineTotalPaise: number;
+      menuItemId?: string;
+      spinId?: string;
+      skuId?: string;
+    }>;
+    itemTotalPaise: number;
+    deliveryFeePaise: number;
+    totalPaise: number;
+    restaurantId?: string | null;
+    restaurantName?: string | null;
+  };
+  let reviewLines: CombinedOrderLine[];
+
+  if (order.vertical === "food") {
+    await updateFoodCart({
+      restaurantId: order.store_id,
+      restaurantName: order.store_name,
+      addressId,
+      items: validation.lines.map((line) => ({
+        menuItemId: line.catalogItemId,
+        quantity: line.qty,
+      })),
+    });
+    // Confirm the live cart before placing; the update response is not proof
+    // of what Swiggy will actually charge.
+    cart = await getFoodCart({
+      addressId,
+      restaurantName: order.store_name,
+    });
+    if (cart.restaurantId && cart.restaurantId !== order.store_id) {
+      throw new FeatureError(
+        "STORE_MISMATCH",
+        `Swiggy's cart is bound to ${cart.restaurantName ?? "another restaurant"}, not ${order.store_name}. Nothing was placed; keep the order to one store.`,
+      );
+    }
+    const confirmedQty = cart.items.reduce((total, item) => total + item.qty, 0);
+    if (cart.itemTotalPaise !== expectedItemTotal || confirmedQty !== expectedQty) {
+      throw new FeatureError(
+        "PRICE_CHANGED",
+        `Swiggy's confirmed cart is ${formatPaise(cart.itemTotalPaise)} for ${confirmedQty} item(s), not the expected ${formatPaise(expectedItemTotal)} for ${expectedQty}. Nothing was placed; re-add the items.`,
+      );
+    }
+    const lineMismatch = diffConfirmedCartLines(
+      validation.lines.map((line) => ({
+        key: line.catalogItemId,
+        qty: line.qty,
+        unitPricePaise: line.unitPricePaise,
+      })),
+      cart.items.map((item) => ({
+        key: item.menuItemId ?? "",
+        qty: item.qty,
+        lineTotalPaise: item.lineTotalPaise,
+      })),
+    );
+    if (lineMismatch) {
+      throw new FeatureError(
+        "CART_MISMATCH",
+        `Swiggy's confirmed cart does not match the group cart: ${lineMismatch}. Nothing was placed; re-add the items.`,
+      );
+    }
+    reviewLines = cart.items.map((item) => ({
+      name: item.name,
+      qty: item.qty,
+      unitPricePaise: item.unitPricePaise,
+      lineTotalPaise: item.lineTotalPaise,
+    }));
+  } else {
+    const catalog = await loadCatalog({
+      vertical: order.vertical as Vertical,
+      storeId: order.store_id,
+      storeName: order.store_name,
+    });
+    const catalogById = new Map(
+      catalog.items.map((item) => [item.catalogItemId, item]),
+    );
+    await updateInstamartCart({
+      selectedAddressId: addressId,
+      items: validation.lines.map((line) => {
+        const item = catalogById.get(line.catalogItemId);
+        if (!item?.spinId || !item.skuId) {
+          throw new FeatureError(
+            "CATALOG",
+            "An Instamart variant is missing its spin/sku id. Re-add the item.",
+          );
+        }
+        return {
+          spinId: item.spinId,
+          skuId: item.skuId,
+          quantity: line.qty,
+        };
+      }),
+    });
+    cart = await getInstamartCart();
+    const confirmedQty = cart.items.reduce((total, item) => total + item.qty, 0);
+    if (cart.itemTotalPaise !== expectedItemTotal || confirmedQty !== expectedQty) {
+      throw new FeatureError(
+        "PRICE_CHANGED",
+        `Swiggy's confirmed cart is ${formatPaise(cart.itemTotalPaise)} for ${confirmedQty} item(s), not the expected ${formatPaise(expectedItemTotal)} for ${expectedQty}. Nothing was placed; re-add the items.`,
+      );
+    }
+    const lineMismatch = diffConfirmedCartLines(
+      validation.lines.map((line) => {
+        const item = catalogById.get(line.catalogItemId);
+        return {
+          key: `${item?.spinId ?? ""}:${item?.skuId ?? ""}`,
+          qty: line.qty,
+          unitPricePaise: line.unitPricePaise,
+        };
+      }),
+      cart.items.map((item) => ({
+        key: `${item.spinId}:${item.skuId}`,
+        qty: item.qty,
+        lineTotalPaise: item.lineTotalPaise,
+      })),
+    );
+    if (lineMismatch) {
+      throw new FeatureError(
+        "CART_MISMATCH",
+        `Swiggy's confirmed cart does not match the group cart: ${lineMismatch}. Nothing was placed; re-add the items.`,
+      );
+    }
+    reviewLines = cart.items.map((item) => ({
+      name: item.name,
+      qty: item.qty,
+      unitPricePaise: item.unitPricePaise,
+      lineTotalPaise: item.lineTotalPaise,
+    }));
+  }
+
+  return {
+    storeName: order.store_name,
+    vertical: order.vertical as Vertical,
+    lines: reviewLines,
+    itemTotalPaise: cart.itemTotalPaise,
+    deliveryFeePaise: cart.deliveryFeePaise,
+    totalPaise: cart.totalPaise,
+    estimateNote:
+      cart.deliveryFeePaise !== order.delivery_fee_paise
+        ? `Swiggy's cart delivery charge is ${formatPaise(cart.deliveryFeePaise)}; the group split used the ${formatPaise(order.delivery_fee_paise)} estimate.`
+        : undefined,
+  };
+}
+
+/**
+ * Review the confirmed Swiggy cart for a locked group order without placing.
+ * The host uses this to see external items, charges and total before placing.
+ */
+export async function reviewCombinedOrderForActor(
+  db: Db,
+  actor: Actor,
+  orderId: string,
+): Promise<CombinedOrderReview> {
+  let order = await getOrderOrThrow(db, orderId, actor);
+  assertHost(order, actor);
+
+  if (order.status === "OPEN" && isPastClosesAt(order.closes_at)) {
+    await lockOrderIfExpired(db, orderId);
+    order = await getOrderOrThrow(db, orderId, actor);
+  }
+  if (order.status !== "LOCKED") {
+    throw new FeatureError(
+      "NOT_LOCKED",
+      "Lock the cart before reviewing the combined order.",
+    );
+  }
+
+  const items = await getItems(db, orderId);
+  if (items.length === 0) {
+    throw new FeatureError("EMPTY", "Add at least one item before placing.");
+  }
+
+  await persistShares(db, orderId);
+
+  const catalog = await loadCatalog({
+    vertical: order.vertical as Vertical,
+    storeId: order.store_id,
+    storeName: order.store_name,
+  });
+  const validation = validatePlacementItems({
+    orderStoreId: order.store_id,
+    catalogStoreId: catalog.storeId,
+    items,
+    catalog: catalog.items,
+  });
+  if (!validation.ok) {
+    throw new FeatureError(
+      validation.priceMismatches ? "PRICE_CHANGED" : "STORE_MISMATCH",
+      validation.reason,
+    );
+  }
+
+  const addressId = order.swiggy_address_id ?? (await resolveAddressId());
+  return confirmSwiggyCart(order, validation, addressId);
+}
+
+/**
+ * Confirm and place the combined order for a locked group order.
+ * Re-confirms the cart immediately before placement, then records PLACED.
+ */
+export async function confirmCombinedOrderForActor(
   db: Db,
   actor: Actor,
   input: { orderId: string; allowUnpaid: boolean },
@@ -559,136 +787,25 @@ export async function placeOrderForActor(
     );
   }
 
-  const addressId = await resolveAddressId();
-  const expectedItemTotal = validation.lines.reduce(
-    (total, line) => total + line.unitPricePaise * line.qty,
-    0,
-  );
-  const expectedQty = validation.lines.reduce(
-    (total, line) => total + line.qty,
-    0,
-  );
+  const addressId = order.swiggy_address_id ?? (await resolveAddressId());
+  const review = await confirmSwiggyCart(order, validation, addressId);
 
   let swiggyOrderId: string;
   let statusText: string;
-  let cartItemTotal: number;
-  let cartDeliveryFee: number;
-  let cartTotal: number;
   let etaText: string | undefined;
 
   if (order.vertical === "food") {
-    await updateFoodCart({
-      restaurantId: order.store_id,
-      restaurantName: order.store_name,
-      addressId,
-      items: validation.lines.map((line) => ({
-        menuItemId: line.catalogItemId,
-        quantity: line.qty,
-      })),
-    });
-    // Confirm the live cart before placing; the update response is not proof
-    // of what Swiggy will actually charge.
-    const cart = await getFoodCart({
-      addressId,
-      restaurantName: order.store_name,
-    });
-    if (cart.restaurantId && cart.restaurantId !== order.store_id) {
-      throw new FeatureError(
-        "STORE_MISMATCH",
-        `Swiggy's cart is bound to ${cart.restaurantName ?? "another restaurant"}, not ${order.store_name}. Nothing was placed; keep the order to one store.`,
-      );
-    }
-    const confirmedQty = cart.items.reduce((total, item) => total + item.qty, 0);
-    if (cart.itemTotalPaise !== expectedItemTotal || confirmedQty !== expectedQty) {
-      throw new FeatureError(
-        "PRICE_CHANGED",
-        `Swiggy's confirmed cart is ${formatPaise(cart.itemTotalPaise)} for ${confirmedQty} item(s), not the expected ${formatPaise(expectedItemTotal)} for ${expectedQty}. Nothing was placed; re-add the items.`,
-      );
-    }
-    const lineMismatch = diffConfirmedCartLines(
-      validation.lines.map((line) => ({
-        key: line.catalogItemId,
-        qty: line.qty,
-        unitPricePaise: line.unitPricePaise,
-      })),
-      cart.items.map((item) => ({
-        key: item.menuItemId,
-        qty: item.qty,
-        lineTotalPaise: item.lineTotalPaise,
-      })),
-    );
-    if (lineMismatch) {
-      throw new FeatureError(
-        "CART_MISMATCH",
-        `Swiggy's confirmed cart does not match the group cart: ${lineMismatch}. Nothing was placed; re-add the items.`,
-      );
-    }
     const placed = await placeFoodOrder({
       addressId,
       noteToRestaurant: "Campus group order",
     });
     swiggyOrderId = placed.orderId;
     statusText = placed.status;
-    cartItemTotal = cart.itemTotalPaise;
-    cartDeliveryFee = cart.deliveryFeePaise;
-    cartTotal = cart.totalPaise;
     etaText = placed.etaText;
   } else {
-    const catalogById = new Map(
-      catalog.items.map((item) => [item.catalogItemId, item]),
-    );
-    await updateInstamartCart({
-      selectedAddressId: addressId,
-      items: validation.lines.map((line) => {
-        const item = catalogById.get(line.catalogItemId);
-        if (!item?.spinId || !item.skuId) {
-          throw new FeatureError(
-            "CATALOG",
-            "An Instamart variant is missing its spin/sku id. Re-add the item.",
-          );
-        }
-        return {
-          spinId: item.spinId,
-          skuId: item.skuId,
-          quantity: line.qty,
-        };
-      }),
-    });
-    const cart = await getInstamartCart();
-    const confirmedQty = cart.items.reduce((total, item) => total + item.qty, 0);
-    if (cart.itemTotalPaise !== expectedItemTotal || confirmedQty !== expectedQty) {
-      throw new FeatureError(
-        "PRICE_CHANGED",
-        `Swiggy's confirmed cart is ${formatPaise(cart.itemTotalPaise)} for ${confirmedQty} item(s), not the expected ${formatPaise(expectedItemTotal)} for ${expectedQty}. Nothing was placed; re-add the items.`,
-      );
-    }
-    const lineMismatch = diffConfirmedCartLines(
-      validation.lines.map((line) => {
-        const item = catalogById.get(line.catalogItemId);
-        return {
-          key: `${item?.spinId ?? ""}:${item?.skuId ?? ""}`,
-          qty: line.qty,
-          unitPricePaise: line.unitPricePaise,
-        };
-      }),
-      cart.items.map((item) => ({
-        key: `${item.spinId}:${item.skuId}`,
-        qty: item.qty,
-        lineTotalPaise: item.lineTotalPaise,
-      })),
-    );
-    if (lineMismatch) {
-      throw new FeatureError(
-        "CART_MISMATCH",
-        `Swiggy's confirmed cart does not match the group cart: ${lineMismatch}. Nothing was placed; re-add the items.`,
-      );
-    }
     const placed = await checkoutInstamart({ addressId });
     swiggyOrderId = placed.orderId;
     statusText = placed.status;
-    cartItemTotal = cart.itemTotalPaise;
-    cartDeliveryFee = cart.deliveryFeePaise;
-    cartTotal = cart.totalPaise;
     etaText = placed.etaText;
   }
 
@@ -716,20 +833,23 @@ export async function placeOrderForActor(
     );
   }
 
-  const estimateNote =
-    cartDeliveryFee !== order.delivery_fee_paise
-      ? `Swiggy's cart delivery charge is ${formatPaise(cartDeliveryFee)}; the group split used the ${formatPaise(order.delivery_fee_paise)} estimate.`
-      : undefined;
-
   return {
     swiggyOrderId,
     statusText,
-    itemTotalPaise: cartItemTotal,
-    deliveryFeePaise: cartDeliveryFee,
-    totalPaise: cartTotal,
+    itemTotalPaise: review.itemTotalPaise,
+    deliveryFeePaise: review.deliveryFeePaise,
+    totalPaise: review.totalPaise,
     etaText,
-    estimateNote,
+    estimateNote: review.estimateNote,
   };
+}
+
+export async function placeOrderForActor(
+  db: Db,
+  actor: Actor,
+  input: { orderId: string; allowUnpaid: boolean },
+): Promise<PlaceOrderResult> {
+  return confirmCombinedOrderForActor(db, actor, input);
 }
 
 export async function trackOrderForActor(
