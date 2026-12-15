@@ -12,6 +12,7 @@ import { ErrorState } from "@/shared/ui/primitives/error-state";
 import { Skeleton } from "@/shared/ui/primitives/skeleton";
 import { Timer } from "@/shared/ui/primitives/timer";
 import { CatalogSheet } from "@/features/feature-2/components/catalog-sheet";
+import { CartDrawer } from "@/features/feature-2/components/CartDrawer";
 import { FeatureHeader } from "@/features/feature-2/components/feature-header";
 import { LiveBadge } from "@/features/feature-2/components/live-badge";
 import { StatusPill, VerticalPill } from "@/features/feature-2/components/status-pill";
@@ -68,6 +69,7 @@ export function OrderDetail({
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [allowUnpaid, setAllowUnpaid] = useState(false);
   const [placeResult, setPlaceResult] = useState<PlaceOrderResult | null>(null);
@@ -555,9 +557,18 @@ export function OrderDetail({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Shared cart</h2>
           {isOpen && me ? (
-            <Button variant="secondary" onClick={() => setSheetOpen(true)}>
-              + Add items
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" onClick={() => setSheetOpen(true)}>
+                + Add items
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setCartDrawerOpen(true)}
+              >
+                View cart
+              </Button>
+            </div>
           ) : null}
         </div>
 
@@ -882,6 +893,20 @@ export function OrderDetail({
         onQtyChange={(catalogItemId, delta) => {
           setSheetOpen(false);
           void changeQtyItem(catalogItemId, delta);
+        }}
+      />
+      <CartDrawer
+        open={cartDrawerOpen}
+        onClose={() => setCartDrawerOpen(false)}
+        storeName={order.store_name}
+        deliveryFeePaise={order.delivery_fee_paise}
+        items={items}
+        onQtyChange={(catalogItemId, delta) => {
+          setCartDrawerOpen(false);
+          void changeQtyItem(catalogItemId, delta);
+        }}
+        onCheckout={() => {
+          setCartDrawerOpen(false);
         }}
       />
     </div>

@@ -35,13 +35,15 @@ Files: `features/feature-2/lib/types.ts`, `features/feature-2/server/catalog.ts`
 `features/feature-2/components/catalog-sheet.tsx`,
 `features/feature-2/components/order-detail.tsx`
 
-## Phase C — Cart drawer & checkout review (next)
+## Phase C — Cart drawer & checkout review ✅ DONE
 
-Bottom-sheet/drawer with added items, qty adjust, item total, delivery fee,
-grand total. Host taps Review → confirms Swiggy cart line-by-line → Place order
-(reuse existing review→confirm flow).
+Bottom-sheet cart drawer with added items, images, qty adjusters (+/-),
+item subtotal, delivery fee, grand total breakdown. "View cart" button on
+order detail page opens the drawer. Checkout button closes drawer; host uses
+the existing review→confirm placement flow on the main page.
 
-Files: new cart drawer component, `order-detail.tsx` placement card
+Files: `features/feature-2/components/CartDrawer.tsx`,
+`features/feature-2/components/order-detail.tsx`
 
 ## Phase D — Swiggy-style tracking
 
