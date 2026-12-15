@@ -147,23 +147,31 @@ export function OrderDetail({
   useEffect(() => {
     if (!placedOrderId || trackingTerminal) return;
     let active = true;
+    let timer: number | undefined;
+    // Chain the next poll after the previous request completes so a slow
+    // tracking call can never overlap with the next one.
+    const schedule = (delayMs: number) => {
+      if (!active) return;
+      timer = window.setTimeout(() => void refresh(), delayMs);
+    };
     const refresh = async () => {
+      if (!active) return;
       const result = await trackOrderAction(orderId);
       if (!active) return;
       if (result.ok) {
         setTracking(result.data);
         setTrackingError(null);
+        const intervalSec = result.data.pollIntervalSec ?? 15;
+        schedule(Math.max(10, intervalSec) * 1000);
       } else {
         setTrackingError(result.error);
+        schedule(15_000);
       }
     };
     void refresh();
-    const interval = window.setInterval(() => {
-      void refresh();
-    }, 15_000);
     return () => {
       active = false;
-      window.clearInterval(interval);
+      if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [orderId, placedOrderId, trackingTerminal]);
 
