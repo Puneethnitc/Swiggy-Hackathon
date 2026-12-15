@@ -242,6 +242,7 @@ export function OrderDetail({
   const isPlaced = order.status === "PLACED";
   const isCancelled = order.status === "CANCELLED";
   const unpaid = sortedMembers.filter((member) => !member.paid_at);
+  const confirmedMembers = sortedMembers.filter((member) => member.paid_at);
   const canPlaceNow =
     isLocked && items.length > 0 && (unpaid.length === 0 || allowUnpaid);
   const canReviewNow = isLocked && items.length > 0;
@@ -430,6 +431,17 @@ export function OrderDetail({
             {me
               ? formatPaise(shareByUser.get(me.user_id)?.sharePaise ?? 0)
               : "Join to see"}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[11px] uppercase tracking-wide text-muted">
+            Group summary
+          </p>
+          <p className="mt-1 text-lg font-semibold">
+            {confirmedMembers.length} of {members.length} confirmed
+          </p>
+          <p className="mt-0.5 text-xs text-muted">
+            Pickup: {order.delivery_location}
           </p>
         </Card>
       </div>
