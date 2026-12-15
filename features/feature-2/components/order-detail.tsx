@@ -14,6 +14,7 @@ import { Timer } from "@/shared/ui/primitives/timer";
 import { CatalogSheet } from "@/features/feature-2/components/catalog-sheet";
 import { CartDrawer } from "@/features/feature-2/components/CartDrawer";
 import { FeatureHeader } from "@/features/feature-2/components/feature-header";
+import { TrackingStepper } from "@/features/feature-2/components/TrackingStepper";
 import { LiveBadge } from "@/features/feature-2/components/live-badge";
 import { StatusPill, VerticalPill } from "@/features/feature-2/components/status-pill";
 import { useLiveSync } from "@/features/feature-2/hooks/use-live-sync";
@@ -513,22 +514,7 @@ export function OrderDetail({
             One combined checkout for all confirmed group items.
           </p>
           {tracking ? (
-            <div className="mt-2 rounded-xl bg-surface-raised p-3 text-xs text-muted">
-              <p className="font-semibold text-ink">
-                {tracking.cancelled
-                  ? "Delivery cancelled"
-                  : tracking.delivered
-                    ? "Delivered"
-                    : tracking.statusText ?? "Tracking"}
-                {tracking.etaText ? ` · ${tracking.etaText}` : ""}
-              </p>
-              <p className="mt-1">
-                Delivery updates
-                {tracking.deliveryBy
-                  ? ` · delivered by ${formatIst(tracking.deliveryBy)}`
-                  : ""}
-              </p>
-            </div>
+            <TrackingStepper tracking={tracking} />
           ) : trackingError ? (
             <p role="alert" className="mt-2 text-xs text-warning">
               {trackingError}
