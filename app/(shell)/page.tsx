@@ -109,7 +109,7 @@ export default async function DashboardPage({
               areaName={feature.path}
               distanceKm={undefined}
               etaMinutes={undefined}
-              onSelect={() => {}}
+              href={feature.path}
             />
           ))}
         </div>

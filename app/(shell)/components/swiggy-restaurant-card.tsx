@@ -1,7 +1,7 @@
-"use client";
-
 import Link from "next/link";
 import { formatPaise } from "@/shared/lib/money";
+
+// Server Component — no interactivity needed, uses Link for navigation
 
 interface SwiggyRestaurantCardProps {
   id: string;
@@ -14,7 +14,7 @@ interface SwiggyRestaurantCardProps {
   areaName?: string | null;
   distanceKm?: number;
   etaMinutes?: number;
-  onSelect: (id: string) => void;
+  href: string;
 }
 
 export function SwiggyRestaurantCard({
@@ -28,7 +28,7 @@ export function SwiggyRestaurantCard({
   areaName,
   distanceKm,
   etaMinutes,
-  onSelect,
+  href,
 }: SwiggyRestaurantCardProps) {
   const cuisinesText = cuisines?.slice(0, 2).join(" · ") || "";
   const ratingText =
@@ -38,11 +38,7 @@ export function SwiggyRestaurantCard({
 
   return (
     <Link
-      href="#"
-      onClick={(e) => {
-        e.preventDefault();
-        onSelect(id);
-      }}
+      href={href}
       className="group block"
     >
       <div className="relative aspect-video rounded-xl bg-surface overflow-hidden hairline">
