@@ -45,12 +45,15 @@ the existing review→confirm placement flow on the main page.
 Files: `features/feature-2/components/CartDrawer.tsx`,
 `features/feature-2/components/order-detail.tsx`
 
-## Phase D — Swiggy-style tracking
+## Phase D — Swiggy-style tracking ✅ DONE
 
-Status steps (Confirmed → Preparing → Picked up → Out for delivery → Delivered)
-using MCP statusText/etaText/pollIntervalSec. Terminal state stops polling.
+TrackingStepper: order confirmed → preparing → picked up → out for delivery → delivered.
+Infers step from MCP statusText/etaText/delivered/cancelled. Visual timeline with
+done/active/pending states. ETA card when out for delivery, delivery time card
+when delivered.
 
-Files: `features/feature-2/components/order-detail.tsx`
+Files: `features/feature-2/components/TrackingStepper.tsx`,
+`features/feature-2/components/order-detail.tsx`
 
 ## Phase E — Live OAuth (user-provided)
 
