@@ -1,0 +1,13 @@
+/.build/
+/build/
+/.gradle/
+/.gradle/wrapper/gradle-wrapper.jar
+/app/build/
+/.cxx/
+/local.properties
+*.iml
+*.keystore
+*.jks
+/ExternalIds/
+/google-services.json
+/DexInspectorToolBox/

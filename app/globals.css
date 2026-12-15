@@ -1,19 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #fc8019;
-  --color-primary-strong: #e56f0c;
-  --color-primary-soft: #fff3e8;
+  /* Swiggy orange */
+  --color-primary: #ff5200;
+  --color-primary-strong: #e54700;
+  --color-primary-soft: #fff4ec;
   --color-surface: #f8f8f8;
   --color-surface-raised: #ffffff;
-  --color-ink: #1c1c1c;
-  --color-muted: #3d4152;
+  --color-ink: #3e3e3e;
+  --color-muted: #8b8b9a;
   --color-border: #e8e8e8;
   --color-mint: #0f8a5f;
   --color-mint-soft: #e7f6ef;
   --color-warning: #b45309;
   --color-danger: #b42318;
-  --radius-card: 1.25rem;
+  --radius-card: 1rem;
   --radius-pill: 999px;
   --shadow-card: 0 4px 18px rgb(28 28 28 / 0.08);
   --shadow-sheet: 0 24px 60px rgb(28 28 28 / 0.18);
@@ -24,11 +25,13 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    touch-action: manipulation;
   }
 
   body {
     @apply bg-surface text-ink antialiased;
     font-family: var(--font-sans);
+    overflow-x: hidden;
   }
 
   ::selection {
@@ -44,5 +47,18 @@
 @layer utilities {
   .safe-bottom {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+
+  .safe-top {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+  }
+
+  .hairline {
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0.08);
+  }
+
+  .text-balance {
+    text-wrap: balance;
   }
 }
