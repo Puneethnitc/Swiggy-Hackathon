@@ -1,9 +1,16 @@
 "use server";
 
+import { z } from "zod";
 import { getCampusProfile } from "@/shared/auth/profile";
 import { clientEnv, getMcpConfig } from "@/shared/config/env";
 import { sha256Hex } from "@/shared/lib/hash";
-import { searchRestaurants } from "@/shared/mcp/tools/food";
+import {
+  getAddresses,
+  getRestaurantMenu,
+  searchDishes,
+  searchRestaurants,
+} from "@/shared/mcp/tools/food";
+import type { Dish, Restaurant, StoreMenu } from "@/shared/mcp/tools/types";
 import { visionJson } from "@/shared/nim/client";
 import { analyzeWithCache } from "@/features/feature-1/lib/analysis";
 import {
@@ -19,10 +26,163 @@ import {
   scanResultSchema,
   type AnalyzeMenuInput,
   type AnalyzeMenuResponse,
+  type MessMenu,
   type ScanResult,
 } from "@/features/feature-1/lib/schema";
 
 const scanCache = new ScanCache<ScanResult>(SCAN_CACHE_LIMIT);
+const restaurantMenuCache = new ScanCache<StoreMenu>(40);
+
+const rawMessMenuSchema = z.object({
+  messName: z.string().trim().optional(),
+  day: z.string().trim().optional(),
+  meals: z
+    .array(
+      z.object({
+        name: z.string().trim().optional(),
+        window: z.string().trim().optional(),
+        items: z.array(z.string().trim().min(1).max(100)).min(1).max(20),
+      }),
+    )
+    .min(1)
+    .max(6),
+  confidence: z.number().min(0).max(1).optional(),
+});
+
+function inferMealWindow(mealName: string): string {
+  const lower = mealName.toLowerCase();
+  if (lower.includes("breakfast")) return "08:00–10:00";
+  if (lower.includes("dinner")) return "19:00–21:00";
+  if (lower.includes("snack") || lower.includes("tea")) return "16:30–18:00";
+  return "12:30–14:30";
+}
+
+function normalizeMenu(raw: z.infer<typeof rawMessMenuSchema>): MessMenu {
+  return messMenuSchema.parse({
+    messName: raw.messName && raw.messName.length > 0 ? raw.messName.slice(0, 120) : "Hostel Mess",
+    day: raw.day && raw.day.length > 0 ? raw.day.slice(0, 30) : "Today",
+    meals: raw.meals.map((meal, index) => {
+      const name =
+        meal.name && meal.name.length > 0
+          ? meal.name.slice(0, 60)
+          : index === 0
+            ? "Lunch"
+            : `Meal ${index + 1}`;
+      const window =
+        meal.window && meal.window.length >= 3
+          ? meal.window.slice(0, 40)
+          : inferMealWindow(name);
+      return { name, window, items: meal.items };
+    }),
+    confidence: raw.confidence ?? 0.85,
+  });
+}
+
+function mergeDish(
+  dish: Dish,
+  restaurants: Map<string, Restaurant>,
+  fallbackRestaurant?: Restaurant,
+): Dish {
+  const restaurant = restaurants.get(dish.restaurantId) ?? fallbackRestaurant;
+  return {
+    ...dish,
+    etaMinutes: dish.etaMinutes ?? restaurant?.etaMinutes,
+    restaurantRating: dish.restaurantRating ?? restaurant?.avgRating,
+  };
+}
+
+async function discoverMenuDishes(
+  queries: string[],
+  maxEtaMinutes: number,
+  mode: "mock" | "live",
+): Promise<Dish[]> {
+  let addressId: string | undefined;
+  if (mode === "live") {
+    try {
+      const addresses = await getAddresses();
+      addressId = addresses[0]?.id;
+    } catch {
+      // Guest / campus-coordinate fallback when no saved Swiggy address is available.
+    }
+  }
+
+  const location = addressId ? { addressId } : {};
+  const restaurants = new Map<string, Restaurant>();
+  const collected = new Map<string, Dish>();
+  const addDish = (dish: Dish, fallbackRestaurant?: Restaurant) => {
+    const merged = mergeDish(dish, restaurants, fallbackRestaurant);
+    const key = `${merged.restaurantId}:${merged.id}`;
+    const existing = collected.get(key);
+    if (!existing || (existing.etaMinutes === undefined && merged.etaMinutes !== undefined)) {
+      collected.set(key, merged);
+    }
+  };
+
+  let anySuccess = false;
+  let lastError: unknown = null;
+
+  for (const query of queries.slice(0, 2)) {
+    try {
+      const found = await searchRestaurants({ query, ...location });
+      anySuccess = true;
+      for (const restaurant of found.restaurants) {
+        restaurants.set(restaurant.id, restaurant);
+      }
+      for (const dish of found.dishes) {
+        addDish(dish);
+      }
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  if (!anySuccess && lastError) {
+    throw lastError;
+  }
+
+  const topRestaurants = Array.from(restaurants.values())
+    .filter(
+      (restaurant) =>
+        restaurant.id.trim().length > 0 &&
+        (restaurant.etaMinutes === undefined || restaurant.etaMinutes <= maxEtaMinutes),
+    )
+    .sort(
+      (left, right) =>
+        (left.etaMinutes ?? 99) - (right.etaMinutes ?? 99) ||
+        (right.avgRating ?? 0) - (left.avgRating ?? 0),
+    )
+    .slice(0, 3);
+
+  for (const restaurant of topRestaurants) {
+    try {
+      const cacheKey = `${mode}:${addressId ?? "campus"}:${restaurant.id}`;
+      const { value: menu } = await restaurantMenuCache.resolve(cacheKey, () =>
+        getRestaurantMenu({ restaurantId: restaurant.id, ...location }),
+      );
+      for (const section of menu.sections) {
+        for (const dish of section.items) {
+          addDish(dish, restaurant);
+        }
+      }
+    } catch {
+      // Keep dishes already discovered from restaurant search if one menu call fails.
+    }
+  }
+
+  const secondaryQuery = queries[1] ?? queries[0];
+  if (secondaryQuery && collected.size < 6) {
+    try {
+      const searched = await searchDishes({ query: secondaryQuery, ...location });
+      for (const dish of searched) {
+        addDish(dish);
+      }
+    } catch {
+      // Non-fatal; restaurant search and menu retrieval already populated candidates.
+    }
+  }
+
+  return Array.from(collected.values());
+}
 
 export async function analyzeMenuImage(
   rawInput: AnalyzeMenuInput,
@@ -79,6 +239,7 @@ export async function analyzeMenuImage(
     // The signed demo Campus Pass isolates cached scans without persisting PII.
     const profile = await getCampusProfile();
     const owner = profile ? await sha256Hex(profile.email) : "guest";
+    const mcpMode = getMcpConfig().mode;
     const result = await analyzeWithCache(
       { ...input, cacheKey: `${owner}:${input.imageHash}` },
       scanCache,
@@ -88,14 +249,20 @@ export async function analyzeMenuImage(
             imageDataUrl,
             systemPrompt: MENU_SYSTEM_PROMPT,
             userPrompt: MENU_USER_PROMPT,
-            schema: messMenuSchema,
+            schema: rawMessMenuSchema,
           });
-          return { menu: parsed.data, mode: parsed.mode };
+          return { menu: normalizeMenu(parsed.data), mode: parsed.mode };
         },
-        searchDishes: async (query) => {
-          const found = await searchRestaurants({ query });
-          return { dishes: found.dishes, mode: getMcpConfig().mode };
+        searchDishes: async (query, context) => {
+          const queries = context?.queries.length ? context.queries : [query];
+          const dishes = await discoverMenuDishes(
+            queries,
+            clientEnv.escapeMaxEtaMinutes,
+            mcpMode,
+          );
+          return { dishes, mode: mcpMode };
         },
+        mcpMode,
         maxPricePaise: clientEnv.escapeMaxPricePaise,
         maxEtaMinutes: clientEnv.escapeMaxEtaMinutes,
       },

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { clientEnv } from "@/shared/config/env";
 import { formatPaise } from "@/shared/lib/money";
+import { Card } from "@/shared/ui/primitives/card";
+import { Skeleton } from "@/shared/ui/primitives/skeleton";
 import { MenuUploader, type ScanPhase } from "@/features/feature-1/components/menu-uploader";
 import { ScanHistory } from "@/features/feature-1/components/scan-history";
 import { ScanResults } from "@/features/feature-1/components/scan-results";
@@ -51,7 +53,9 @@ export default function MessPassEntry({ subpath }: { subpath: string[] }) {
     if (!image) return;
     setPhase("analyzing");
     setError(null);
-    setResult(null);
+    if (!forceRefresh) {
+      setResult(null);
+    }
 
     if (!forceRefresh) {
       const cached = findCachedScan(image.hash);
@@ -132,6 +136,26 @@ export default function MessPassEntry({ subpath }: { subpath: string[] }) {
         onScan={() => void scan()}
         onRetake={retake}
       />
+
+      {phase === "analyzing" && !result ? (
+        <section className="space-y-4" aria-label="Analyzing mess menu">
+          <Card className="space-y-3 p-5">
+            <Skeleton className="h-4 w-36" label="Loading meal window" />
+            <Skeleton className="h-7 w-64" label="Loading mess verdict" />
+            <Skeleton className="h-4 w-48" label="Loading identified items" />
+          </Card>
+          <div className="grid gap-3 lg:grid-cols-3">
+            {[0, 1, 2].map((slot) => (
+              <Card key={slot} className="space-y-3 p-4">
+                <Skeleton className="h-6 w-20" label="Loading deal badge" />
+                <Skeleton className="h-6 w-44" label="Loading dish name" />
+                <Skeleton className="h-4 w-32" label="Loading restaurant name" />
+                <Skeleton className="h-10 w-full" label="Loading order action" />
+              </Card>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {result ? (
         <ScanResults

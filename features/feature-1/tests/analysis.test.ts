@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { searchRestaurants } from "@/shared/mcp/tools/food";
+import { getRestaurantMenu, searchRestaurants } from "@/shared/mcp/tools/food";
 import { visionJson } from "@/shared/nim/client";
 import {
   analyzeWithCache,
@@ -9,7 +9,7 @@ import {
 import { DEMO_DISHES, DEMO_MENU } from "@/features/feature-1/lib/fixtures";
 import { MENU_SYSTEM_PROMPT, MENU_USER_PROMPT } from "@/features/feature-1/lib/prompts";
 import { ScanCache } from "@/features/feature-1/lib/scan-cache";
-import { messMenuSchema, type ScanResult } from "@/features/feature-1/lib/schema";
+import { messMenuSchema, type MessMenu, type ScanResult } from "@/features/feature-1/lib/schema";
 
 const HASH = "a".repeat(64);
 const NOW = () => new Date("2026-12-14T12:00:00.000Z");
@@ -103,5 +103,118 @@ describe("menu analysis", () => {
 
     await analyzeWithCache({ ...input, forceRefresh: true }, cache, dependencies);
     expect(parseMenu).toHaveBeenCalledTimes(2);
+  });
+
+  it("differentiates distinct image hashes in mock NIM mode and passes item queries", async () => {
+    const queriesSeen: string[][] = [];
+    const trackingDeps: AnalysisDependencies = {
+      ...mockDependencies,
+      searchDishes: async (query, context) => {
+        queriesSeen.push(context?.queries ?? [query]);
+        const found = await searchRestaurants({ query });
+        const menu = await getRestaurantMenu({
+          restaurantId: found.restaurants[0]!.id,
+        });
+        const etaMap = new Map(
+          found.restaurants.map((restaurant) => [restaurant.id, restaurant]),
+        );
+        const merged = [
+          ...found.dishes,
+          ...menu.sections.flatMap((section) =>
+            section.items.map((item) => ({
+              ...item,
+              etaMinutes: item.etaMinutes ?? etaMap.get(item.restaurantId)?.etaMinutes,
+              restaurantRating:
+                item.restaurantRating ?? etaMap.get(item.restaurantId)?.avgRating,
+            })),
+          ),
+        ];
+        return { dishes: merged, mode: "mock" };
+      },
+    };
+
+    const first = await createScanResult(
+      { imageHash: "a".repeat(64), imageDataUrl: "data:image/jpeg;base64,MQ==", localMinutes: 13 * 60 },
+      trackingDeps,
+    );
+    const second = await createScanResult(
+      { imageHash: "b".repeat(64), imageDataUrl: "data:image/jpeg;base64,Mg==", localMinutes: 13 * 60 },
+      trackingDeps,
+    );
+    const third = await createScanResult(
+      { imageHash: "c".repeat(64), imageDataUrl: "data:image/jpeg;base64,Mw==", localMinutes: 13 * 60 },
+      trackingDeps,
+    );
+
+    const messNames = new Set([
+      first.menu.messName,
+      second.menu.messName,
+      third.menu.messName,
+    ]);
+    expect(messNames.size).toBe(3);
+    expect(first.menuSource).toBe("mock");
+    expect(queriesSeen[0]?.length).toBeGreaterThan(0);
+    expect(second.deals[0]?.whyNow).not.toBe(first.deals[0]?.whyNow);
+  });
+
+  it("never fabricates fixture deals in live mode when fewer than three dishes qualify", async () => {
+    const potatoMenu: MessMenu = {
+      messName: "Hostel 4 Live",
+      day: "Tuesday",
+      meals: [
+        {
+          name: "Lunch",
+          window: "12:30–14:30",
+          items: ["Rice", "Dal", "Chapati", "Potato curry"],
+        },
+      ],
+      confidence: 0.95,
+    };
+
+    const result = await createScanResult(
+      { imageHash: "d".repeat(64), imageDataUrl: "unused", localMinutes: 13 * 60 },
+      {
+        parseMenu: async () => ({ menu: potatoMenu, mode: "live" }),
+        searchDishes: async (_query, context) => {
+          expect(context?.messItems).toEqual(["Rice", "Dal", "Chapati", "Potato curry"]);
+          return {
+            mode: "live",
+            dishes: [
+              {
+                id: "live_1",
+                name: "Paneer Tikka Roll",
+                pricePaise: 11000,
+                restaurantId: "live_rest_1",
+                restaurantName: "Verified Campus Grill",
+                restaurantRating: 4.5,
+                etaMinutes: 17,
+                isBestseller: true,
+              },
+              {
+                id: "live_expensive",
+                name: "Deluxe Thali",
+                pricePaise: 18000,
+                restaurantId: "live_rest_2",
+                restaurantName: "Thali House",
+                restaurantRating: 4.6,
+                etaMinutes: 15,
+              },
+            ],
+          };
+        },
+        mcpMode: "live",
+        maxPricePaise: 12000,
+        maxEtaMinutes: 20,
+        now: NOW,
+      },
+    );
+
+    expect(result.menuSource).toBe("live");
+    expect(result.dealSource).toBe("live");
+    expect(result.deals).toHaveLength(1);
+    expect(result.deals[0]?.source).toBe("live");
+    expect(result.warnings).toContainEqual(
+      expect.objectContaining({ kind: "deals", code: "FEWER_LIVE_DEALS" }),
+    );
   });
 });

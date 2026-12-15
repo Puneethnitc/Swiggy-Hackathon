@@ -1,28 +1,42 @@
 import type { Dish } from "@/shared/mcp/tools/types";
 import {
+  buildMenuSearchQueries,
   ensureThreeDeals,
   rankEscapeDeals,
   summarizeDealSource,
 } from "@/features/feature-1/lib/deals";
-import { DEMO_MENU } from "@/features/feature-1/lib/fixtures";
+import {
+  DEMO_MENU,
+  selectMockMenuForHash,
+} from "@/features/feature-1/lib/fixtures";
 import { SCAN_RESULT_VERSION } from "@/features/feature-1/lib/constants";
 import { scoreMeals, selectWorstMeal } from "@/features/feature-1/lib/mess-score";
 import { ScanCache } from "@/features/feature-1/lib/scan-cache";
 import type {
+  EscapeDeal,
   MessMenu,
   ScanResult,
   ScanWarning,
 } from "@/features/feature-1/lib/schema";
+
+export interface DishSearchContext {
+  queries: string[];
+  messItems: string[];
+}
 
 export interface AnalysisDependencies {
   parseMenu(imageDataUrl: string): Promise<{
     menu: MessMenu;
     mode: "mock" | "live";
   }>;
-  searchDishes(query: string): Promise<{
+  searchDishes(
+    query: string,
+    context?: DishSearchContext,
+  ): Promise<{
     dishes: Dish[];
     mode: "mock" | "live";
   }>;
+  mcpMode?: "mock" | "live";
   maxPricePaise: number;
   maxEtaMinutes: number;
   now?: () => Date;
@@ -58,19 +72,24 @@ function menuWarning(error: unknown): ScanWarning {
   };
 }
 
-function dealsWarning(error: unknown): ScanWarning {
+function dealsWarning(error: unknown, mcpMode: "mock" | "live"): ScanWarning {
   const code = codeOf(error);
   const reason =
     code === "RATE_LIMITED"
       ? "Food search hit its rate limit."
       : code === "TIMEOUT"
         ? "Food search timed out."
-        : "Nearby Food results are unavailable.";
+        : code === "AUTH_REQUIRED"
+          ? "Swiggy live Food search needs OAuth authentication."
+          : "Nearby Food results are unavailable.";
   return {
     kind: "deals",
     code,
-    message: `${reason} Labeled demo deals keep the flow usable; retry for live results.`,
-    retryable: retryable(code),
+    message:
+      mcpMode === "live"
+        ? `${reason} No demo dishes were fabricated in live mode; retry when ready.`
+        : `${reason} Labeled demo deals keep the flow usable; retry for live results.`,
+    retryable: retryable(code) || code === "AUTH_REQUIRED",
   };
 }
 
@@ -84,7 +103,10 @@ export async function createScanResult(input: {
   let menuSource: ScanResult["menuSource"];
   try {
     const parsed = await dependencies.parseMenu(input.imageDataUrl);
-    menu = parsed.menu;
+    menu =
+      parsed.mode === "mock"
+        ? selectMockMenuForHash(input.imageHash, parsed.menu)
+        : parsed.menu;
     menuSource = parsed.mode;
   } catch (error) {
     menu = DEMO_MENU;
@@ -94,39 +116,75 @@ export async function createScanResult(input: {
 
   const mealScores = scoreMeals(menu.meals);
   const worstMeal = selectWorstMeal(mealScores, input.localMinutes);
+  const worstMealItems =
+    menu.meals.find(
+      (meal) =>
+        meal.name === worstMeal.mealName && meal.window === worstMeal.window,
+    )?.items ??
+    menu.meals[0]?.items ??
+    [];
+  const queries = buildMenuSearchQueries(worstMealItems, worstMeal.mealName);
   const rankingOptions = {
     maxPricePaise: dependencies.maxPricePaise,
     maxEtaMinutes: dependencies.maxEtaMinutes,
     messScore: worstMeal.score,
     worstMealName: worstMeal.mealName,
+    messItems: worstMealItems,
   };
 
-  let ranked: ReturnType<typeof rankEscapeDeals> = [];
-  let searchMode: "mock" | "live" = "mock";
+  let ranked: EscapeDeal[] = [];
+  let searchMode: "mock" | "live" = dependencies.mcpMode ?? "mock";
+  let searchFailed = false;
   try {
-    const found = await dependencies.searchDishes(
-      `${worstMeal.mealName} budget meals`,
-    );
+    const found = await dependencies.searchDishes(queries.join(" "), {
+      queries,
+      messItems: worstMealItems,
+    });
     searchMode = found.mode;
     ranked = rankEscapeDeals(found.dishes, {
       ...rankingOptions,
       source: found.mode,
     });
   } catch (error) {
-    warnings.push(dealsWarning(error));
+    searchFailed = true;
+    warnings.push(dealsWarning(error, searchMode));
   }
 
-  const { deals, addedFixtures } = ensureThreeDeals(ranked, {
-    ...rankingOptions,
-    source: searchMode,
-  });
-  if (addedFixtures > 0 && !warnings.some((warning) => warning.kind === "deals")) {
-    warnings.push({
-      kind: "deals",
-      code: "PARTIAL_RESULTS",
-      message: `${addedFixtures} labeled demo ${addedFixtures === 1 ? "deal completes" : "deals complete"} the three-card escape board.`,
-      retryable: false,
+  let deals: EscapeDeal[];
+  let dealSource: ScanResult["dealSource"];
+  if (searchMode === "live") {
+    deals = ranked.slice(0, 3);
+    dealSource = "live";
+    if (!searchFailed && deals.length < 3) {
+      const maxRupees = Math.round(dependencies.maxPricePaise / 100);
+      warnings.push({
+        kind: "deals",
+        code: "FEWER_LIVE_DEALS",
+        message:
+          deals.length === 0
+            ? `No verified Swiggy dishes matched ≤ ₹${maxRupees} and ≤ ${dependencies.maxEtaMinutes} min near campus for this menu.`
+            : `Only ${deals.length} verified Swiggy ${deals.length === 1 ? "dish" : "dishes"} matched ≤ ₹${maxRupees} and ≤ ${dependencies.maxEtaMinutes} min near campus.`,
+        retryable: false,
+      });
+    }
+  } else {
+    const filled = ensureThreeDeals(ranked, {
+      ...rankingOptions,
+      source: searchMode,
     });
+    deals = filled.deals;
+    dealSource = summarizeDealSource(deals);
+    if (
+      filled.addedFixtures > 0 &&
+      !warnings.some((warning) => warning.kind === "deals")
+    ) {
+      warnings.push({
+        kind: "deals",
+        code: "PARTIAL_RESULTS",
+        message: `${filled.addedFixtures} labeled demo ${filled.addedFixtures === 1 ? "deal completes" : "deals complete"} the three-card escape board.`,
+        retryable: false,
+      });
+    }
   }
 
   return {
@@ -138,7 +196,7 @@ export async function createScanResult(input: {
     mealScores,
     worstMeal,
     deals,
-    dealSource: summarizeDealSource(deals),
+    dealSource,
     warnings,
     cached: false,
   };

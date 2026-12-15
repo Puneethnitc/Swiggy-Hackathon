@@ -33,19 +33,25 @@ The feature never calls either provider directly.
 ## Fixtures and honest fallback states
 
 - **Shared mock NIM** returns the deterministic lunch/dinner menu in
-  `shared/nim/mock.ts`; the feature validates it with the same strict Zod schema
-  as live output. It is labeled **Demo menu**, not live parsing.
-- **Shared mock Food** is read through `searchRestaurants` in
-  `shared/mcp/tools/food.ts`. Mock dishes are labeled **Demo deal**.
+  `shared/nim/mock.ts`; when `NVIDIA_NIM_MODE=mock`, `lib/fixtures.ts`
+  deterministically selects among distinct demo menus by `imageHash` (while
+  preserving the shared default for repeated hashes) and labels every mock scan
+  **Demo menu** without claiming image recognition.
+- **Shared mock Food** is read through `searchRestaurants`, `getRestaurantMenu`,
+  and `searchDishes` in `shared/mcp/tools/food.ts`, driven by queries derived from
+  the meal's food items. Mock dishes are labeled **Demo deal**.
 - **`lib/fixtures.ts` → `DEMO_MENU`** is the curated fallback for NIM auth,
   rate-limit, timeout, network, or invalid-JSON failures. A warning explains the
   failure and offers a forced retry.
-- **`lib/fixtures.ts` → `DEMO_DISHES`** completes a board when Food search fails
-  or fewer than three dishes pass the caps. Fixture and mixed boards are visibly
-  labeled; fixtures are never presented as live inventory.
+- **`lib/fixtures.ts` → `DEMO_DISHES`** completes a board in mock/fallback mode
+  when fewer than three dishes pass the caps. In `SWIGGY_MCP_MODE=live`, fixture
+  deals are never added; if fewer than three verified live dishes qualify under
+  ₹120 and 20 min, MessPass displays only the qualifying live deals with an
+  explanatory warning.
 - No real orders, payments, addresses, student records, or secrets are used.
-  Only `visionJson` and `searchRestaurants` cross the shared integration boundary;
-  cart/order wrappers are never called.
+  Only `visionJson` and Food discovery/menu wrappers (`searchRestaurants`,
+  `getRestaurantMenu`, `searchDishes`, `getAddresses`) cross the shared
+  integration boundary; cart/order wrappers are never called.
 
 ## Tests and verification
 
@@ -95,6 +101,8 @@ Live NIM and Swiggy rehearsal remains **blocked on the credentials documented in
 | 2026-12-14 | Use shared `visionJson` and deterministic local why-now copy. | The helper provides one vision call and at most one JSON-repair text call; explanations require no extra NIM call. | None |
 | 2026-12-14 | Rank eligible dishes with price 35%, rating 30%, ETA 20%, and mess-score urgency 15%; always fill to three with labeled fixtures if needed. | Readable, deterministic, unit-testable ranking with hard price/ETA filters and integer paise. | None |
 | 2026-12-14 | Treat biryani/thali/combo/bowl items as complete meals in the variety heuristic. | Prevents chicken biryani from being penalized as a single non-staple dish; soya + cabbage still scores low as required. | None |
+| 2026-12-15 | Derive Food search queries from the worst meal's items, call `getRestaurantMenu` + `searchDishes` with `Restaurant` ETA carry-forward, and compare dishes against mess items. | Ensures recommendations and `whyNow` copy reflect the uploaded menu instead of static `"Lunch budget meals"`. | None |
+| 2026-12-15 | Deterministically map `imageHash` across curated `DEMO_MENUS` in mock NIM mode, and stop padding with `DEMO_DISHES` in live MCP mode when `< 3` deals qualify. | Distinct uploaded photos produce distinct demo menus/deals offline while keeping live mode strictly honest. | None |
 
 ## Source map
 

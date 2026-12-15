@@ -62,7 +62,7 @@ export const scanResultSchema = z
     menuSource: z.enum(["mock", "live", "fixture"]),
     mealScores: z.array(mealScoreSchema).min(1),
     worstMeal: mealScoreSchema,
-    deals: z.array(escapeDealSchema).length(3),
+    deals: z.array(escapeDealSchema).max(3),
     dealSource: z.enum(["mock", "live", "fixture", "mixed"]),
     warnings: z.array(scanWarningSchema),
     cached: z.boolean(),
