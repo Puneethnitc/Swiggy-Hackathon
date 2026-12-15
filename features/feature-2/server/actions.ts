@@ -18,6 +18,7 @@ import type {
   SimpleResult,
   StoreCatalog,
   StoreOption,
+  McpConnectionStatus,
   TrackingResult,
   Vertical,
 } from "@/features/feature-2/lib/types";
@@ -28,6 +29,7 @@ import {
   searchCampusDishes,
   toMcpMessage,
 } from "@/features/feature-2/server/catalog";
+import { readStoredTokens } from "@/shared/mcp/oauth";
 import { ensureActorSession, resolveActor } from "@/features/feature-2/server/session";
 import {
   FeatureError,
@@ -129,10 +131,28 @@ export async function ensureSession(): Promise<SessionResult> {
 export async function getCommerceContextAction(): Promise<
   ActionResult<CommerceContext>
 > {
-  return withActor(async () => ({
-    address: await primarySavedAddress(),
-    mcp: { mode: getDemoModes().swiggy },
-  }));
+  return withActor(async () => {
+    const tokens = await readStoredTokens();
+    return {
+      address: await primarySavedAddress(),
+      mcp: {
+        mode: getDemoModes().swiggy,
+        connected: getDemoModes().swiggy === "live" && !!tokens,
+      },
+    };
+  });
+}
+
+export async function getMcpConnectionStatusAction(): Promise<
+  ActionResult<McpConnectionStatus>
+> {
+  return withActor(async () => {
+    const tokens = await readStoredTokens();
+    return {
+      mode: getDemoModes().swiggy,
+      connected: getDemoModes().swiggy === "live" && !!tokens,
+    };
+  });
 }
 
 export async function listStoresAction(

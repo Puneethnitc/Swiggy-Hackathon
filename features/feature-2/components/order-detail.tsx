@@ -31,12 +31,14 @@ import type {
   ItemRow,
   OrderSnapshot,
   PlaceOrderResult,
+  McpConnectionStatus,
   TrackingResult,
   Vertical,
 } from "@/features/feature-2/lib/types";
 import {
   cancelOrderAction,
   changeItemQtyAction,
+  getMcpConnectionStatusAction,
   joinOrderAction,
   leaveOrderAction,
   lockOrderAction,
@@ -78,6 +80,8 @@ export function OrderDetail({
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [tracking, setTracking] = useState<TrackingResult | null>(null);
   const [trackingError, setTrackingError] = useState<string | null>(null);
+  const [mcpConnection, setMcpConnection] =
+    useState<McpConnectionStatus | null>(null);
   const lockRequested = useRef(false);
 
   const load = useCallback(async () => {
@@ -89,6 +93,8 @@ export function OrderDetail({
           ? null
           : "This order is not visible on your campus, or it no longer exists.",
       );
+      const status = await getMcpConnectionStatusAction();
+      if (status.ok) setMcpConnection(status.data);
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -704,142 +710,157 @@ export function OrderDetail({
 
       {isHost && isLocked ? (
         <Card className="space-y-3">
-          {cartReview ? (
+          {mcpConnection?.mode === "live" && !mcpConnection.connected ? (
             <>
-              <h2 className="text-lg font-semibold">Confirmed Swiggy cart</h2>
+              <h2 className="text-lg font-semibold">Connect Swiggy to place</h2>
               <p className="text-sm text-muted">
-                {cartReview.storeName} ·
-                {cartReview.vertical === "instamart" ? "Instamart" : "Food"}
+                Live placement requires a Swiggy connection. Connect as the host
+                to create real orders.
               </p>
-              <ul className="space-y-1 text-sm">
-                {cartReview.lines.map((line) => (
-                  <li key={line.name}>
-                    {line.name} × {line.qty}&nbsp;·&nbsp;
-                    {formatPaise(line.lineTotalPaise)}
-                  </li>
-                ))}
-              </ul>
-              <dl className="grid grid-cols-3 gap-2 text-sm">
-                <div>
-                  <dt className="text-[10px] uppercase tracking-wide text-muted">
-                    Item total
-                  </dt>
-                  <dd className="font-semibold">
-                    {formatPaise(cartReview.itemTotalPaise)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[10px] uppercase tracking-wide text-muted">
-                    Delivery
-                  </dt>
-                  <dd className="font-semibold">
-                    {formatPaise(cartReview.deliveryFeePaise)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[10px] uppercase tracking-wide text-muted">
-                    Total
-                  </dt>
-                  <dd className="font-semibold">
-                    {formatPaise(cartReview.totalPaise)}
-                  </dd>
-                </div>
-              </dl>
-              {cartReview.estimateNote ? (
-                <p className="text-xs text-muted">
-                  {cartReview.estimateNote}
-                </p>
-              ) : null}
-              {unpaid.length > 0 ? (
-                <div className="rounded-xl border border-warning/30 bg-warning/5 p-3">
-                  <p className="text-sm font-semibold text-warning">
-                    {unpaid
-                      .map((member) => memberName(member.user_id))
-                      .join(", ")}{" "}
-                    still need to mark payment.
-                  </p>
-                  <label className="mt-2 flex items-start gap-2 text-xs text-muted">
-                    <input
-                      type="checkbox"
-                      checked={allowUnpaid}
-                      onChange={(event) => setAllowUnpaid(event.target.checked)}
-                      className="mt-0.5"
-                    />
-                    <span>
-                      Visible override: place this order while members are
-                      unpaid. The host takes on the collection responsibility.
-                    </span>
-                  </label>
-                </div>
-              ) : (
-                <p className="rounded-xl bg-mint-soft p-3 text-sm font-semibold text-mint">
-                  All members confirmed their shares.
-                </p>
-              )}
-              <Button
-                size="lg"
-                className="w-full sm:w-auto"
-                disabled={!canPlaceNow || busy === "place"}
-                onClick={() => void handleConfirmPlace()}
+              <Link
+                href="/api/auth/swiggy/connect"
+                className="inline-flex items-center gap-2 rounded-xl border border-primary bg-primary-soft px-4 py-2 text-sm font-semibold text-primary-strong hover:bg-primary/50"
               >
-                {busy === "place" ? "Placing…" : "Confirm & place order"}
-              </Button>
-              {!canPlaceNow && unpaid.length > 0 ? (
-                <p className="text-xs text-muted">
-                  Tick the visible override or wait for every member to mark
-                  payment.
-                </p>
-              ) : null}
+                <span className="size-4 rounded-full bg-primary" /> Connect Swiggy
+              </Link>
             </>
           ) : (
-            <>
-              <h2 className="text-lg font-semibold">Review the combined order</h2>
-              <p className="text-sm text-muted">
-                Review the final Swiggy cart before the host places it.
-              </p>
-              {unpaid.length > 0 ? (
-                <div className="rounded-xl border border-warning/30 bg-warning/5 p-3">
-                  <p className="text-sm font-semibold text-warning">
-                    {unpaid
-                      .map((member) => memberName(member.user_id))
-                      .join(", ")}{" "}
-                    still need to mark payment.
+            cartReview ? (
+              <>
+                <h2 className="text-lg font-semibold">Confirmed Swiggy cart</h2>
+                <p className="text-sm text-muted">
+                  {cartReview.storeName} ·
+                  {cartReview.vertical === "instamart" ? "Instamart" : "Food"}
+                </p>
+                <ul className="space-y-1 text-sm">
+                  {cartReview.lines.map((line) => (
+                    <li key={line.name}>
+                      {line.name} × {line.qty}&nbsp;·&nbsp;
+                      {formatPaise(line.lineTotalPaise)}
+                    </li>
+                  ))}
+                </ul>
+                <dl className="grid grid-cols-3 gap-2 text-sm">
+                  <div>
+                    <dt className="text-[10px] uppercase tracking-wide text-muted">
+                      Item total
+                    </dt>
+                    <dd className="font-semibold">
+                      {formatPaise(cartReview.itemTotalPaise)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] uppercase tracking-wide text-muted">
+                      Delivery
+                    </dt>
+                    <dd className="font-semibold">
+                      {formatPaise(cartReview.deliveryFeePaise)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] uppercase tracking-wide text-muted">
+                      Total
+                    </dt>
+                    <dd className="font-semibold">
+                      {formatPaise(cartReview.totalPaise)}
+                    </dd>
+                  </div>
+                </dl>
+                {cartReview.estimateNote ? (
+                  <p className="text-xs text-muted">
+                    {cartReview.estimateNote}
                   </p>
-                  <label className="mt-2 flex items-start gap-2 text-xs text-muted">
-                    <input
-                      type="checkbox"
-                      checked={allowUnpaid}
-                      onChange={(event) => setAllowUnpaid(event.target.checked)}
-                      className="mt-0.5"
-                    />
-                    <span>
-                      Visible override: place this order while members are
-                      unpaid. The host takes on the collection responsibility.
-                    </span>
-                  </label>
-                </div>
-              ) : (
-                <p className="rounded-xl bg-mint-soft p-3 text-sm font-semibold text-mint">
-                  All members confirmed their shares.
+                ) : null}
+                {unpaid.length > 0 ? (
+                  <div className="rounded-xl border border-warning/30 bg-warning/5 p-3">
+                    <p className="text-sm font-semibold text-warning">
+                      {unpaid
+                        .map((member) => memberName(member.user_id))
+                        .join(", ")}{" "}
+                      still need to mark payment.
+                    </p>
+                    <label className="mt-2 flex items-start gap-2 text-xs text-muted">
+                      <input
+                        type="checkbox"
+                        checked={allowUnpaid}
+                        onChange={(event) => setAllowUnpaid(event.target.checked)}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        Visible override: place this order while members are
+                        unpaid. The host takes on the collection responsibility.
+                      </span>
+                    </label>
+                  </div>
+                ) : (
+                  <p className="rounded-xl bg-mint-soft p-3 text-sm font-semibold text-mint">
+                    All members confirmed their shares.
+                  </p>
+                )}
+                <Button
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  disabled={!canPlaceNow || busy === "place"}
+                  onClick={() => void handleConfirmPlace()}
+                >
+                  {busy === "place" ? "Placing…" : "Confirm & place order"}
+                </Button>
+                {!canPlaceNow && unpaid.length > 0 ? (
+                  <p className="text-xs text-muted">
+                    Tick the visible override or wait for every member to mark
+                    payment.
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <h2 className="text-lg font-semibold">Review the combined order</h2>
+                <p className="text-sm text-muted">
+                  Review the final Swiggy cart before the host places it.
                 </p>
-              )}
-              <Button
-                size="lg"
-                className="w-full sm:w-auto"
-                disabled={!canReviewNow || busy === "review" || busy === "place"}
-                onClick={() => void handleReview()}
-              >
-                {busy === "review" ? "Reviewing…" : "Review Swiggy cart"}
-              </Button>
-              {reviewError ? (
-                <p role="alert" className="text-xs text-warning">
-                  {reviewError}
-                </p>
-              ) : null}
-            </>
-          )}
-        </Card>
-      ) : null}
+                {unpaid.length > 0 ? (
+                  <div className="rounded-xl border border-warning/30 bg-warning/5 p-3">
+                    <p className="text-sm font-semibold text-warning">
+                      {unpaid
+                        .map((member) => memberName(member.user_id))
+                        .join(", ")}{" "}
+                      still need to mark payment.
+                    </p>
+                    <label className="mt-2 flex items-start gap-2 text-xs text-muted">
+                      <input
+                        type="checkbox"
+                        checked={allowUnpaid}
+                        onChange={(event) => setAllowUnpaid(event.target.checked)}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        Visible override: place this order while members are
+                        unpaid. The host takes on the collection responsibility.
+                      </span>
+                    </label>
+                  </div>
+                ) : (
+                  <p className="rounded-xl bg-mint-soft p-3 text-sm font-semibold text-mint">
+                    All members confirmed their shares.
+                  </p>
+                )}
+                <Button
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  disabled={!canReviewNow || busy === "review" || busy === "place"}
+                  onClick={() => void handleReview()}
+                >
+                  {busy === "review" ? "Reviewing…" : "Review Swiggy cart"}
+                </Button>
+                {reviewError ? (
+                  <p role="alert" className="text-xs text-warning">
+                    {reviewError}
+                  </p>
+                ) : null}
+              </>
+            ))}
+          </Card>
+        ) : null}
 
       {!isPlaced && !isCancelled ? (
         <div className="flex flex-wrap gap-2">

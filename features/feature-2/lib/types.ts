@@ -90,9 +90,14 @@ export interface McpStatus {
   mode: "mock" | "live";
 }
 
+export interface McpConnectionStatus {
+  mode: "mock" | "live";
+  connected: boolean;
+}
+
 export interface CommerceContext {
   address: AddressOption | null;
-  mcp: McpStatus;
+  mcp: McpConnectionStatus;
 }
 
 export interface StoreCatalog {

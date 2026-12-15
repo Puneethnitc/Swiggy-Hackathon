@@ -20,7 +20,7 @@ import type {
   Actor,
   AddressOption,
   DishHit,
-  McpStatus,
+  McpConnectionStatus,
   StoreOption,
   Vertical,
 } from "@/features/feature-2/lib/types";
@@ -43,7 +43,7 @@ export function CreateOrder({
   const [address, setAddress] = useState<AddressOption | null | undefined>(
     undefined,
   );
-  const [mcp, setMcp] = useState<McpStatus | null>(null);
+  const [mcp, setMcp] = useState<McpConnectionStatus | null>(null);
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [storesLoading, setStoresLoading] = useState(true);
   const [storeId, setStoreId] = useState("");
@@ -280,9 +280,20 @@ export function CreateOrder({
         actions={
           <>
             {mcp?.mode === "live" ? (
-              <span className="inline-flex items-center gap-1.5 rounded-pill border border-mint/30 bg-mint-soft px-3 py-1 text-[11px] font-semibold text-mint">
-                <span className="size-1.5 rounded-pill bg-mint" aria-hidden="true" />
-                Swiggy MCP · live
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-[11px] font-semibold ${
+                  mcp.connected
+                    ? "border-mint/30 bg-mint-soft text-mint"
+                    : "border-warning/30 bg-warning/5 text-warning"
+                }`}
+              >
+                <span
+                  className={`size-1.5 rounded-pill ${
+                    mcp.connected ? "bg-mint" : "bg-warning"
+                  }`}
+                  aria-hidden="true"
+                />
+                Swiggy MCP · live{mcp.connected ? " · connected" : " · connect"}
               </span>
             ) : null}
             <LiveBadge mode={live.mode} onRetry={live.retry} />
