@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatPaise } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/primitives/button";
 import { Skeleton } from "@/shared/ui/primitives/skeleton";
 import { Sheet } from "@/shared/ui/primitives/sheet";
+import { MenuItemCard } from "@/features/feature-2/components/MenuItemCard";
 import type {
+  ItemRow,
   StoreCatalog,
   Vertical,
 } from "@/features/feature-2/lib/types";
@@ -18,7 +19,9 @@ export function CatalogSheet({
   storeId,
   storeName,
   busyItemId,
+  items,
   onAdd,
+  onQtyChange,
 }: {
   open: boolean;
   onClose: () => void;
@@ -26,11 +29,15 @@ export function CatalogSheet({
   storeId: string;
   storeName: string;
   busyItemId: string | null;
+  items: ItemRow[];
   onAdd: (catalogItemId: string) => void;
+  onQtyChange: (catalogItemId: string, delta: number) => void;
 }) {
   const [catalog, setCatalog] = useState<StoreCatalog | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const qtyByItem = useMemoQty(items);
 
   useEffect(() => {
     if (!open) return;
@@ -79,29 +86,39 @@ export function CatalogSheet({
         </p>
       ) : null}
       {!loading && !error && catalog ? (
-        <ul className="space-y-2">
-          {catalog.items.map((item) => (
-            <li
-              key={item.catalogItemId}
-              className="flex items-center justify-between gap-3 rounded-xl border border-border p-3"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{item.name}</p>
-                <p className="text-xs text-muted">
-                  {formatPaise(item.unitPricePaise)}
-                </p>
+        <div className="space-y-3">
+          {catalog.sections.map((section) => (
+            <div key={section.title}>
+              <h3 className="text-[11px] uppercase tracking-wide text-muted px-2">
+                {section.title}
+              </h3>
+              <div className="space-y-2">
+                {section.items.map((item) => (
+                  <MenuItemCard
+                    key={item.catalogItemId}
+                    item={item}
+                    busy={busyItemId === item.catalogItemId}
+                    addedQty={qtyByItem.get(item.catalogItemId) ?? 0}
+                    onAdd={() => onAdd(item.catalogItemId)}
+                    onQtyChange={(id, delta) => onQtyChange(id, delta)}
+                  />
+                ))}
               </div>
-              <Button
-                size="sm"
-                disabled={busyItemId === item.catalogItemId}
-                onClick={() => onAdd(item.catalogItemId)}
-              >
-                {busyItemId === item.catalogItemId ? "Adding…" : "Add"}
-              </Button>
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       ) : null}
     </Sheet>
   );
+}
+
+function useMemoQty(items: ItemRow[]): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const item of items) {
+    map.set(
+      item.catalog_item_id,
+      (map.get(item.catalog_item_id) ?? 0) + item.qty,
+    );
+  }
+  return map;
 }

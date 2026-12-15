@@ -40,6 +40,24 @@ export interface CatalogItem {
   variantLabel?: string;
   spinId?: string;
   skuId?: string;
+  description?: string | null;
+  category?: string | null;
+  isVeg?: boolean;
+  isBestseller?: boolean;
+}
+
+export interface MenuSection {
+  title: string;
+  items: CatalogItem[];
+}
+
+export interface StoreCatalog {
+  storeId: string;
+  storeName: string;
+  vertical: Vertical;
+  sections: MenuSection[];
+  /** Flat list of all items (used by validation/cart logic). */
+  items: CatalogItem[];
 }
 
 export interface AddressOption {

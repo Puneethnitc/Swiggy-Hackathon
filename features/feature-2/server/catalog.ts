@@ -15,6 +15,7 @@ import type {
   AddressOption,
   CatalogItem,
   DishHit,
+  MenuSection,
   StoreCatalog,
   StoreOption,
   Vertical,
@@ -95,14 +96,20 @@ export async function loadCatalog(input: {
     if (menu.restaurant.id !== input.storeId) {
       throw new Error("Unknown restaurant. Pick a store from the list.");
     }
-    const items: CatalogItem[] = menu.sections.flatMap((section) =>
-      section.items.map((dish) => ({
+    const sections: MenuSection[] = menu.sections.map((section) => ({
+      title: section.title,
+      items: section.items.map((dish) => ({
         catalogItemId: dish.id,
         name: dish.name,
         unitPricePaise: dish.pricePaise,
         imageUrl: dish.imageUrl,
+        description: dish.description,
+        category: dish.category,
+        isVeg: dish.isVeg,
+        isBestseller: dish.isBestseller,
       })),
-    );
+    }));
+    const items = sections.flatMap((section) => section.items);
     if (items.length === 0) {
       throw new Error("This restaurant has no available items right now.");
     }
@@ -110,6 +117,7 @@ export async function loadCatalog(input: {
       storeId: input.storeId,
       storeName: menu.restaurant.name || input.storeName || "Restaurant",
       vertical: "food",
+      sections,
       items,
     };
   }
@@ -139,6 +147,7 @@ export async function loadCatalog(input: {
     storeId: input.storeId,
     storeName: input.storeName || DEMO_INSTAMART_STORE.name,
     vertical: "instamart",
+    sections: [{ title: "All products", items }],
     items,
   };
 }

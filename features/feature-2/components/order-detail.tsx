@@ -306,6 +306,23 @@ export function OrderDetail({
     void notify(orderId);
   }
 
+  async function changeQtyItem(catalogItemId: string, delta: number) {
+    setBusy(`qty:${catalogItemId}`);
+    setActionError(null);
+    const result = await changeItemQtyAction({
+      orderId,
+      catalogItemId,
+      delta,
+    });
+    setBusy(null);
+    if (!result.ok) {
+      setActionError(result.error);
+      return;
+    }
+    await load();
+    void notify(orderId);
+  }
+
   async function addItem(catalogItemId: string) {
     setBusyItemId(catalogItemId);
     setActionError(null);
@@ -860,7 +877,12 @@ export function OrderDetail({
         storeId={order.store_id}
         storeName={order.store_name}
         busyItemId={busyItemId}
+        items={items}
         onAdd={(catalogItemId) => void addItem(catalogItemId)}
+        onQtyChange={(catalogItemId, delta) => {
+          setSheetOpen(false);
+          void changeQtyItem(catalogItemId, delta);
+        }}
       />
     </div>
   );
