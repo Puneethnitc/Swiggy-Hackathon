@@ -55,11 +55,20 @@ when delivered.
 Files: `features/feature-2/components/TrackingStepper.tsx`,
 `features/feature-2/components/order-detail.tsx`
 
-## Phase E — Live OAuth (user-provided)
+## Phase E — Live OAuth (core done, hardening remaining)
 
-Host connects Swiggy via staging/live OAuth for real address/catalog/placement.
-Guests stay campus-only. User will handle OAuth wiring; this plan documents the
-entry points.
+OAuth connect endpoint + callback + host connect button are built. To go fully
+live for the jury, still needed:
+
+- [ ] ₹1000 Builders Club cap enforcement server-side before placement
+- [ ] Payment method selection before place_food_order/checkout
+- [ ] PENDING_PAYMENT status handling
+- [ ] Set SWIGGY_OAUTH_CLIENT_ID + SWIGGY_TOKEN_ENCRYPTION_KEY in .env.local
+- [ ] Test end-to-end with real Swiggy staging credentials
+
+Files: `app/api/auth/swiggy/connect/route.ts`, `features/feature-2/lib/types.ts`,
+`features/feature-2/server/actions.ts`, `features/feature-2/components/create-order.tsx`,
+`features/feature-2/components/order-detail.tsx`
 
 ## Non-goals for prototype
 
