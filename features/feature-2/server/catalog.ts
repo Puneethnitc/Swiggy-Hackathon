@@ -147,6 +147,14 @@ export async function listSavedAddresses(): Promise<AddressOption[]> {
     }));
 }
 
+/**
+ * The one address the UI needs: the first saved address. The full address
+ * list stays server-side so extra addresses are never shipped to the browser.
+ */
+export async function primarySavedAddress(): Promise<AddressOption | null> {
+  return (await listSavedAddresses())[0] ?? null;
+}
+
 export async function searchCampusDishes(
   query: string,
   addressId?: string,

@@ -65,7 +65,7 @@ export interface McpStatus {
 }
 
 export interface CommerceContext {
-  addresses: AddressOption[];
+  address: AddressOption | null;
   mcp: McpStatus;
 }
 
@@ -90,6 +90,7 @@ export interface OrderRow {
   locked_at: string | null;
   placed_at: string | null;
   swiggy_order_id: string | null;
+  swiggy_address_id: string | null;
   created_at: string;
 }
 
@@ -167,6 +168,27 @@ export interface PlaceOrderResult {
   deliveryFeePaise: number;
   totalPaise: number;
   etaText?: string;
+  estimateNote?: string;
+}
+
+export interface CombinedOrderLine {
+  name: string;
+  qty: number;
+  unitPricePaise: number;
+  lineTotalPaise: number;
+}
+
+/**
+ * The commerce provider's confirmed cart for a locked group order, shown to
+ * the host for review before the combined order is placed.
+ */
+export interface CombinedOrderReview {
+  storeName: string;
+  vertical: Vertical;
+  lines: CombinedOrderLine[];
+  itemTotalPaise: number;
+  deliveryFeePaise: number;
+  totalPaise: number;
   estimateNote?: string;
 }
 

@@ -79,13 +79,13 @@ export function CreateOrder({
       const result = await getCommerceContextAction();
       if (!active) return;
       if (result.ok) {
-        const first = result.data.addresses[0] ?? null;
-        setAddress(first);
+        const primary = result.data.address;
+        setAddress(primary);
         setMcp(result.data.mcp);
-        if (first) {
+        if (primary) {
           setLocation((current) =>
             current === DEMO_CAMPUS.address
-              ? `${first.label}, ${first.addressLine}`
+              ? `${primary.label}, ${primary.addressLine}`
               : current,
           );
         }

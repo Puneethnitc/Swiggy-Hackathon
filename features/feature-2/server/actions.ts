@@ -21,9 +21,9 @@ import type {
   Vertical,
 } from "@/features/feature-2/lib/types";
 import {
-  listSavedAddresses,
   listStores,
   loadCatalog,
+  primarySavedAddress,
   searchCampusDishes,
   toMcpMessage,
 } from "@/features/feature-2/server/catalog";
@@ -128,7 +128,7 @@ export async function getCommerceContextAction(): Promise<
   ActionResult<CommerceContext>
 > {
   return withActor(async () => ({
-    addresses: await listSavedAddresses(),
+    address: await primarySavedAddress(),
     mcp: { mode: getDemoModes().swiggy },
   }));
 }
