@@ -23,12 +23,9 @@ import {
   canJoin,
   isPastClosesAt,
   validatePlacementItems,
-  type MergedLine,
 } from "@/features/feature-2/lib/rules";
 import type {
   Actor,
-  CombinedOrderLine,
-  CombinedOrderReview,
   CreateOrderInput,
   CreatedOrder,
   ItemRow,

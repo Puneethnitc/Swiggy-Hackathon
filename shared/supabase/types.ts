@@ -91,14 +91,14 @@ isOneToOne: false
                   ]
                 },"group_orders": {
                   Row: {
-                    "campus_id": string,"closes_at": string,"created_at": string,"delivery_fee_paise": number,"delivery_location": string,"host_id": string,"id": string,"locked_at": string | null,"placed_at": string | null,"status": string,"store_id": string,"store_name": string,"swiggy_order_id": string | null,"vertical": string
+                    "campus_id": string,"closes_at": string,"created_at": string,"delivery_fee_paise": number,"delivery_location": string,"host_id": string,"id": string,"locked_at": string | null,"placed_at": string | null,"status": string,"store_id": string,"store_name": string,"swiggy_address_id": string | null,"swiggy_order_id": string | null,"vertical": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "campus_id": string,"closes_at": string,"created_at"?: string,"delivery_fee_paise"?: number,"delivery_location": string,"host_id": string,"id"?: string,"locked_at"?: string | null,"placed_at"?: string | null,"status"?: string,"store_id": string,"store_name": string,"swiggy_order_id"?: string | null,"vertical": string
+                    "campus_id": string,"closes_at": string,"created_at"?: string,"delivery_fee_paise"?: number,"delivery_location": string,"host_id": string,"id"?: string,"locked_at"?: string | null,"placed_at"?: string | null,"status"?: string,"store_id": string,"store_name": string,"swiggy_address_id"?: string | null,"swiggy_order_id"?: string | null,"vertical": string
                   }
                   Update: {
-                    "campus_id"?: string,"closes_at"?: string,"created_at"?: string,"delivery_fee_paise"?: number,"delivery_location"?: string,"host_id"?: string,"id"?: string,"locked_at"?: string | null,"placed_at"?: string | null,"status"?: string,"store_id"?: string,"store_name"?: string,"swiggy_order_id"?: string | null,"vertical"?: string
+                    "campus_id"?: string,"closes_at"?: string,"created_at"?: string,"delivery_fee_paise"?: number,"delivery_location"?: string,"host_id"?: string,"id"?: string,"locked_at"?: string | null,"placed_at"?: string | null,"status"?: string,"store_id"?: string,"store_name"?: string,"swiggy_address_id"?: string | null,"swiggy_order_id"?: string | null,"vertical"?: string
                   }
                   Relationships: [
                     {
@@ -163,6 +163,9 @@ isOneToOne: false
           Functions: {
             "current_campus_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"feature_2_change_item_qty":
+{ Args: { "p_catalog_item_id": string,"p_delta": number,"p_image_url": string,"p_name": string,"p_order_id": string,"p_unit_price_paise": number,"p_user_id": string }; Returns: number
                            }
           }
           Enums: {
