@@ -22,7 +22,7 @@ export default async function DashboardPage({
     <div className="space-y-0">
       <LocationHeader
         location={DEMO_CAMPUS.address}
-        onChange={() => {}}
+        onChangeHref="/addresses"
       />
 
       <section className="px-4 py-4 space-y-4">

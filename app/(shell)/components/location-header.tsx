@@ -1,13 +1,11 @@
-"use client";
-
 import Link from "next/link";
 
 export function LocationHeader({
   location,
-  onChange,
+  onChangeHref,
 }: {
   location: string;
-  onChange: () => void;
+  onChangeHref: string;
 }) {
   return (
     <div
@@ -23,8 +21,8 @@ export function LocationHeader({
         <p className="text-xs font-semibold text-muted uppercase tracking-wide">
           Deliver to
         </p>
-        <button
-          onClick={onChange}
+        <Link
+          href={onChangeHref}
           className="w-full flex items-start gap-1 text-left"
         >
           <p className="text-sm font-semibold text-ink truncate">
@@ -33,7 +31,7 @@ export function LocationHeader({
           <p className="text-[10px] text-muted">
             Change address
           </p>
-        </button>
+        </Link>
       </div>
       <div className="flex items-center gap-1 ml-2">
         <Link
