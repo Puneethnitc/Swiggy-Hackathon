@@ -60,6 +60,13 @@ export async function listStores(
         name: restaurant.name,
         vertical: "food" as const,
         etaMinutes: restaurant.etaMinutes,
+        imageUrl: restaurant.imageUrl ?? null,
+        cuisines: restaurant.cuisines,
+        avgRating: restaurant.avgRating,
+        costForTwoPaise: restaurant.costForTwoPaise,
+        offer: restaurant.offer ?? null,
+        areaName: restaurant.areaName ?? null,
+        distanceKm: restaurant.distanceKm,
       }))
       .slice(0, MAX_STORES);
     if (stores.length > 0) return stores;

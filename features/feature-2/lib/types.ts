@@ -22,6 +22,14 @@ export interface StoreOption {
   name: string;
   vertical: Vertical;
   etaMinutes?: number;
+  /** Rich MCP restaurant data (Food only). */
+  imageUrl?: string | null;
+  cuisines?: string[];
+  avgRating?: number;
+  costForTwoPaise?: number;
+  offer?: string | null;
+  areaName?: string | null;
+  distanceKm?: number;
 }
 
 export interface CatalogItem {

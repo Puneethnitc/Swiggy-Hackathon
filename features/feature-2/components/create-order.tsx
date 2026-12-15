@@ -15,6 +15,7 @@ import {
   TIMER_OPTIONS,
 } from "@/features/feature-2/lib/fixtures";
 import { parseHandoff, type HandoffPrefill } from "@/features/feature-2/lib/handoff";
+import { RestaurantCard } from "@/features/feature-2/components/RestaurantCard";
 import type {
   Actor,
   AddressOption,
@@ -418,22 +419,22 @@ export function CreateOrder({
             <span className="mb-1 block font-medium">
               {vertical === "food" ? "Restaurant" : "Store"}
             </span>
-            <select
-              value={storeId}
-              onChange={(event) => setStoreId(event.target.value)}
-              disabled={storesLoading}
-              required
-              className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm"
+            <div
+              role="radiogroup"
+              aria-label={vertical === "food" ? "Select a restaurant" : "Select a store"}
+              className="grid gap-2"
             >
               {storeOptions.map((store) => (
-                <option key={store.id} value={store.id}>
-                  {store.name}
-                  {store.etaMinutes ? ` · ${store.etaMinutes} min` : ""}
-                </option>
+                <RestaurantCard
+                  key={store.id}
+                  store={store}
+                  selected={storeId === store.id}
+                  onSelect={() => setStoreId(store.id)}
+                />
               ))}
-            </select>
+            </div>
             <span className="mt-1 block text-xs text-muted">
-              This order is bound to exactly one {vertical === "food" ? "restaurant" : "store"}.
+              This order is bound to exactly one {vertical === "food" ? "restaurant" : "store"}.{vertical === "food" ? " Pick one Swiggy restaurant for the whole group." : ""}
             </span>
           </label>
 
