@@ -89,18 +89,25 @@ export function Discovery({ actor }: { actor: Actor }) {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <FeatureHeader
         actor={actor}
         title="Campus group orders"
         subtitle="Find an order on your campus, add your items, and split delivery. No link needed."
-        actions={<LiveBadge mode={live.mode} onRetry={live.retry} />}
+        actions={
+          <>
+            <Link
+              href="/group-orders/new"
+              className={buttonStyles("primary", "md")}
+            >
+              + Start a group order
+            </Link>
+            <LiveBadge mode={live.mode} onRetry={live.retry} />
+          </>
+        }
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Link href="/group-orders/new" className={buttonStyles("primary", "md")}>
-          + Start a group order
-        </Link>
         <Button variant="secondary" onClick={() => void load()} disabled={loading}>
           Refresh
         </Button>
@@ -122,7 +129,7 @@ export function Discovery({ actor }: { actor: Actor }) {
             }}
             className={
               vertical === option
-                ? "rounded-pill bg-ink px-3 py-1.5 text-xs font-semibold text-white"
+                ? "rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
                 : "rounded-pill border border-border bg-surface-raised px-3 py-1.5 text-xs font-semibold text-muted hover:border-primary/40"
             }
           >
@@ -161,9 +168,10 @@ export function Discovery({ actor }: { actor: Actor }) {
       ) : null}
 
       {loading && entries.length === 0 ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          <Skeleton className="h-52 w-full" />
-          <Skeleton className="h-52 w-full" />
+        <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-48 w-full" />
+          ))}
         </div>
       ) : null}
 
@@ -179,74 +187,98 @@ export function Discovery({ actor }: { actor: Actor }) {
         />
       ) : null}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-4">
         {visible.map((entry) => (
-          <Card key={entry.order.id} className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <VerticalPill vertical={entry.order.vertical} />
-                <StatusPill status={entry.order.status} />
-              </div>
-              <span className="text-xs text-muted">
-                Host · {entry.hostName}
-              </span>
-            </div>
-
-            <div>
-              <p className="text-base font-semibold">{entry.order.store_name}</p>
-              <p className="text-xs text-muted">
-                {entry.order.delivery_location}
-              </p>
-            </div>
-
-            <dl className="grid grid-cols-3 gap-2 rounded-xl bg-surface p-3 text-center">
-              <div>
-                <dt className="text-[10px] uppercase tracking-wide text-muted">
-                  Members
-                </dt>
-                <dd className="text-sm font-semibold">{entry.memberCount}</dd>
-              </div>
-              <div>
-                <dt className="text-[10px] uppercase tracking-wide text-muted">
-                  Items
-                </dt>
-                <dd className="text-sm font-semibold">{entry.itemCount}</dd>
-              </div>
-              <div>
-                <dt className="text-[10px] uppercase tracking-wide text-muted">
-                  Subtotal
-                </dt>
-                <dd className="text-sm font-semibold">
-                  {formatPaise(entry.subtotalPaise)}
-                </dd>
-              </div>
-            </dl>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-muted">
-                Delivery estimate {formatPaise(entry.order.delivery_fee_paise)}
-              </span>
-              {entry.order.status === "OPEN" ? (
-                <span className="inline-flex items-center gap-1">
-                  <span className="text-muted">Closes in</span>
-                  <Timer closesAt={entry.order.closes_at} className="text-sm" />
-                </span>
-              ) : (
-                <span className="font-semibold text-primary-strong">
-                  Locked for payment
-                </span>
-              )}
-            </div>
-
-            <Link
-              href={`/group-orders/${entry.order.id}`}
-              className={buttonStyles("secondary", "md", "w-full")}
-            >
-              Open shared cart →
-            </Link>
-          </Card>
+          <OrderCard key={entry.order.id} entry={entry} />
         ))}
       </div>
     </div>
+  );
+}
+
+function OrderCard({ entry }: { entry: DiscoveryEntry }) {
+  const {
+    order,
+    memberCount,
+    itemCount,
+    subtotalPaise,
+    hostName,
+  } = entry;
+  const isOpen = order.status === "OPEN";
+
+  return (
+    <Card className="flex flex-col h-full overflow-hidden">
+      <div className="relative h-32 overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-b from-black/40 to-transparent z-10" />
+        <Link
+          href={`/group-orders/${order.id}`}
+          className="absolute inset-0 z-20"
+        />
+        <div className="absolute inset-0 bg-surface-raised flex items-center justify-center">
+          <span className="text-xs text-muted">No image</span>
+        </div>
+        <div className="absolute top-2 right-2 z-30">
+          <span className="text-[10px] font-bold text-white shadow-md bg-mint px-1.5 py-0.5 rounded">
+            Food
+          </span>
+        </div>
+      </div>
+
+      <div className="p-3 flex flex-col gap-2">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <VerticalPill vertical={order.vertical} />
+            <StatusPill status={order.status} />
+          </div>
+          <span className="text-xs text-muted ml-auto">
+            Host · {hostName}
+          </span>
+        </div>
+
+        <h3 className="text-sm font-semibold text-ink leading-tight truncate">
+          {order.store_name}
+        </h3>
+        <p className="text-[10px] text-muted truncate">
+          {order.delivery_location}
+        </p>
+
+        <div className="flex items-baseline gap-2">
+          <span className="text-xs text-muted">
+            {memberCount} member{memberCount === 1 ? "" : "s"} ·
+          </span>
+          <span className="text-xs font-semibold">
+            {itemCount} item{itemCount === 1 ? "" : "s"}
+          </span>
+          <span className="ml-auto text-xs font-semibold text-ink">
+            {formatPaise(subtotalPaise)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-1 mt-1">
+          <span className="text-[10px] text-muted">
+            Delivery {formatPaise(order.delivery_fee_paise)}
+          </span>
+          {isOpen ? (
+            <span className="inline-flex items-center gap-1">
+              <span className="text-[10px] text-muted">Closes in</span>
+              <Timer closesAt={order.closes_at} className="text-[10px]" />
+            </span>
+          ) : (
+            <span className="text-[10px] font-semibold text-primary-strong">
+              Locked
+            </span>
+          )}
+        </div>
+
+        <div className="mt-2 pt-2 border-t border-border">
+          <Link
+            href={`/group-orders/${order.id}`}
+            className={buttonStyles("secondary", "sm", "w-full")}
+          >
+            Open shared cart →
+          </Link>
+        </div>
+      </div>
+    </Card>
   );
 }
