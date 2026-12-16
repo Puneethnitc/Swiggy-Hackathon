@@ -55,6 +55,42 @@ export function AppShell({
             <Nav items={NAV_ITEMS} variant="desktop" />
           </div>
 
+          <div className="hidden md:flex items-center gap-3">
+            <div className="flex items-center gap-1.5 rounded-full border border-border bg-white px-2 py-1.5 shadow-sm">
+              <span className="text-[10px] text-muted">
+                {DEMO_CAMPUS.name.split(" ")[0]}
+              </span>
+              <svg
+                aria-hidden="true"
+                className="w-3 h-3 text-primary-strong"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M12 2c5.523 0 10 4.477 10 10s-4.477 10-10 10S2 16.477 2 11c0-1.931.53-3.723 1.414-5.243L8.757 4.757A9.94 9.94 0 0 1 12 2Z" />
+              </svg>
+            </div>
+            <div className="relative w-full max-w-md">
+              <svg
+                aria-hidden="true"
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                type="search"
+                placeholder="Search food & groceries"
+                className="w-full pl-9 pr-3 py-1.5 text-sm text-ink bg-transparent placeholder:text-muted focus:outline-none"
+              />
+            </div>
+          </div>
+
           <div className="ml-auto flex items-center gap-2">
             <span
               className={cn(
