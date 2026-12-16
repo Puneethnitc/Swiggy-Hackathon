@@ -103,9 +103,11 @@ export async function listStores(
     if (getMcpConfig().mode !== "live") {
       return DEMO_FOOD_STORES;
     }
-    throw error;
+    // In live mode, if we can't reach Swiggy (no token, rate-limited, etc.),
+    // return empty instead of throwing so the UI can show "Connect Swiggy."
+    return [];
   }
-  throw new Error("Swiggy returned no campus restaurants right now.");
+  return [];
 }
 
 export async function loadCatalog(input: {
@@ -229,11 +231,12 @@ export async function searchCampusDishes(
     }));
 }
 
-export async function resolveAddressId(): Promise<string> {
-  const addresses = await withRetry(() => getAddresses());
-  const id = addresses[0]?.id;
-  if (!id) {
-    throw new Error("No saved campus address is available for placement.");
+export async function resolveAddressId(): Promise<string | undefined> {
+  try {
+    const addresses = await withRetry(() => getAddresses());
+    const id = addresses[0]?.id;
+    return id ?? undefined;
+  } catch {
+    return undefined;
   }
-  return id;
 }

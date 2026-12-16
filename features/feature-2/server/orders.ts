@@ -717,6 +717,9 @@ export async function reviewCombinedOrderForActor(
   }
 
   const addressId = order.swiggy_address_id ?? (await resolveAddressId());
+  if (!addressId) {
+    throw new FeatureError("ADDRESS_REQUIRED", "No saved Swiggy address available. Connect Swiggy first.");
+  }
   return confirmSwiggyCart(order, validation, addressId);
 }
 
@@ -788,6 +791,9 @@ export async function confirmCombinedOrderForActor(
   }
 
   const addressId = order.swiggy_address_id ?? (await resolveAddressId());
+  if (!addressId) {
+    throw new FeatureError("ADDRESS_REQUIRED", "No saved Swiggy address available. Connect Swiggy first.");
+  }
   const review = await confirmSwiggyCart(order, validation, addressId);
 
   let swiggyOrderId: string;

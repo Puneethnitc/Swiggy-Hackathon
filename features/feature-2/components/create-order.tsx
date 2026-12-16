@@ -289,6 +289,25 @@ export function CreateOrder({
                   Retry
                 </Button>
               </>
+            ) : mcp?.mode === "live" && !mcp.connected ? (
+              <div className="space-y-3">
+                <p className="text-sm font-semibold text-warning">
+                  Connect Swiggy to see restaurants
+                </p>
+                <p className="mt-0.5 text-xs text-muted">
+                  Live mode requires a Swiggy connection to load restaurants.
+                </p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => {
+                    window.location.assign("/api/auth/swiggy/connect");
+                  }}
+                >
+                  Connect Swiggy
+                </Button>
+              </div>
             ) : (
               <p className="text-sm text-muted">
                 No Swiggy restaurants found near this address right now.
