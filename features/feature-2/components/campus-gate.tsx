@@ -23,11 +23,12 @@ export function CampusGate({
       </div>
       <CampusPassCard domains={domains} highlight />
       <p className="text-sm text-muted">
-        This page checks for your pass automatically every few seconds. If you
-        just signed in, wait a moment or check now.
+        Sign in or create your campus account to join live orders. This page
+        checks for your session automatically every few seconds — if you just
+        signed in, wait a moment or check now.
       </p>
       <Button variant="secondary" onClick={onCheck}>
-        Check my campus pass
+        Check my session
       </Button>
     </div>
   );

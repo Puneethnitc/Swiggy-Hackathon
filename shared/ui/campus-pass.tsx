@@ -1,14 +1,22 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   signInWithCampusPass,
   type CampusPassState,
 } from "@/shared/auth/actions";
 import { Button } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
+import { cn } from "@/shared/lib/cn";
 
 const initialState: CampusPassState = { status: "idle" };
+
+type AuthMode = "login" | "signup";
+
+const MODES: Array<{ key: AuthMode; label: string }> = [
+  { key: "signup", label: "Sign up" },
+  { key: "login", label: "Log in" },
+];
 
 export function CampusPassCard({
   domains,
@@ -17,6 +25,7 @@ export function CampusPassCard({
   domains: string[];
   highlight?: boolean;
 }) {
+  const [mode, setMode] = useState<AuthMode>("signup");
   const [state, action, pending] = useActionState(
     signInWithCampusPass,
     initialState,
@@ -29,10 +38,13 @@ export function CampusPassCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Campus Pass</h2>
+          <h2 className="text-lg font-semibold">
+            {mode === "signup" ? "Create your campus account" : "Log back in"}
+          </h2>
           <p className="mt-1 max-w-xl text-sm text-muted">
-            Enter your campus email and access code to unlock your student
-            profile and campus group orders.
+            {mode === "signup"
+              ? "Sign up with your campus email — your campus is matched automatically from the email domain."
+              : "Log in with the campus email and access code you signed up with."}
           </p>
         </div>
         <span className="rounded-pill bg-surface-raised px-3 py-1 text-[11px] font-semibold text-muted">
@@ -40,7 +52,32 @@ export function CampusPassCard({
         </span>
       </div>
 
+      <div
+        className="mt-4 inline-flex rounded-pill border border-border bg-surface-raised p-1"
+        role="tablist"
+        aria-label="Login or sign up"
+      >
+        {MODES.map((option) => (
+          <button
+            key={option.key}
+            type="button"
+            role="tab"
+            aria-selected={mode === option.key}
+            onClick={() => setMode(option.key)}
+            className={cn(
+              "rounded-pill px-4 py-1.5 text-sm font-semibold transition-colors",
+              mode === option.key
+                ? "bg-primary text-white"
+                : "text-muted hover:text-ink",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
       <form action={action} className="mt-4 grid gap-3 sm:grid-cols-2">
+        <input type="hidden" name="mode" value={mode} />
         <label className="block text-sm">
           <span className="mb-1 block font-medium">College email</span>
           <input
@@ -63,24 +100,32 @@ export function CampusPassCard({
             className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
           />
         </label>
-        <label className="block text-sm sm:col-span-2">
-          <span className="mb-1 block font-medium">
-            Display name <span className="text-muted">(optional)</span>
-          </span>
-          <input
-            name="displayName"
-            autoComplete="name"
-            placeholder="Aarav M."
-            className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
-          />
-        </label>
+        {mode === "signup" ? (
+          <label className="block text-sm sm:col-span-2">
+            <span className="mb-1 block font-medium">
+              Your name <span className="text-muted">(optional)</span>
+            </span>
+            <input
+              name="displayName"
+              autoComplete="name"
+              placeholder="Your name"
+              className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
+            />
+          </label>
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <Button type="submit" disabled={pending}>
-            {pending ? "Checking…" : "Get campus pass"}
+            {pending
+              ? mode === "signup"
+                ? "Creating account…"
+                : "Signing in…"
+              : mode === "signup"
+                ? "Sign up & connect campus"
+                : "Log in"}
           </Button>
           <span className="text-xs text-muted">
-            Use a campus email ending in @demo.edu.
+            Use a campus email ending in {domains.join(" or ")}.
           </span>
         </div>
       </form>

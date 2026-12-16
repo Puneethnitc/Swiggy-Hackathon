@@ -1,17 +1,19 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { getMcpConfig } from "@/shared/config/env";
 import {
+  SWIGGY_OAUTH_STATE_COOKIE,
   buildAuthorizeUrl,
   createOAuthState,
   createPkcePair,
+  encodeOAuthState,
+  oauthStateCookieOptions,
   registerOAuthClient,
-  writeOAuthState,
 } from "@/shared/mcp/oauth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: NextRequest) {
+export async function GET() {
   const config = getMcpConfig();
 
   // Resolve client id: env value first, otherwise dynamic registration.
@@ -45,7 +47,14 @@ export async function GET(_request: NextRequest) {
     codeChallenge: challenge,
   });
 
-  await writeOAuthState({ state, verifier, createdAt: new Date().toISOString() });
-
-  return NextResponse.redirect(url);
+  const response = NextResponse.redirect(url);
+  // Set the PKCE state cookie directly on the redirect Response (same reason
+  // as the callback: cookies() mutations are not reliably merged onto a
+  // manual NextResponse.redirect in Next.js 16).
+  response.cookies.set(
+    SWIGGY_OAUTH_STATE_COOKIE,
+    encodeOAuthState({ state, verifier, createdAt: new Date().toISOString() }),
+    oauthStateCookieOptions(),
+  );
+  return response;
 }

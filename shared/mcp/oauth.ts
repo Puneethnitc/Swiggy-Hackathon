@@ -28,7 +28,7 @@ export interface OAuthTokens {
   expiresAt?: string;
 }
 
-interface OAuthState {
+export interface OAuthState {
   state: string;
   verifier: string;
   createdAt: string;
@@ -55,6 +55,40 @@ export function encryptSecret(plainText: string): string {
   return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString(
     "base64url",
   );
+}
+
+const TOKEN_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 5;
+
+/** Encrypted cookie value for a token payload, for setting on a Response. */
+export function encodeTokens(tokens: OAuthTokens): string {
+  return encryptSecret(JSON.stringify(tokens));
+}
+
+/** Encrypted cookie value for the PKCE state, for setting on a Response. */
+export function encodeOAuthState(state: OAuthState): string {
+  return encryptSecret(JSON.stringify(state));
+}
+
+/** Cookie options for the token cookie (shared by cookie() and Response). */
+export function tokenCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: TOKEN_COOKIE_MAX_AGE_SECONDS,
+  };
+}
+
+/** Cookie options for the short-lived PKCE state cookie. */
+export function oauthStateCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: STATE_MAX_AGE_SECONDS,
+  };
 }
 
 export function decryptSecret(value: string): string {
@@ -237,7 +271,14 @@ export async function readStoredTokens(): Promise<OAuthTokens | null> {
   if (!value) return null;
   try {
     return JSON.parse(decryptSecret(value)) as OAuthTokens;
-  } catch {
+  } catch (error) {
+    // A stale/garbage token cookie (e.g. written under an old encryption key)
+    // fails to decrypt. Drop it so the app cleanly shows "Connect Swiggy"
+    // instead of silently treating the user as disconnected.
+    store.delete(SWIGGY_TOKEN_COOKIE);
+    console.warn("[swiggy-oauth] token cookie failed to decrypt; cleared", {
+      message: error instanceof Error ? error.message : "unknown",
+    });
     return null;
   }
 }

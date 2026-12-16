@@ -98,13 +98,13 @@ describe("buildOrderSplit", () => {
   it("keeps per-member subtotals and the exact group total", () => {
     const members = [
       member("host", "2026-01-01T00:00:00.000Z"),
-      member("diya", "2026-01-01T00:01:00.000Z"),
-      member("kabir", "2026-01-01T00:02:00.000Z"),
+      member("member-1", "2026-01-01T00:01:00.000Z"),
+      member("member-2", "2026-01-01T00:02:00.000Z"),
     ];
     const items = [
       item("a", "host", 14900, 2),
-      item("b", "diya", 8900, 1),
-      item("c", "kabir", 4500, 3),
+      item("b", "member-1", 8900, 1),
+      item("c", "member-2", 4500, 3),
     ];
 
     const split = buildOrderSplit({

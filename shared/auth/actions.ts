@@ -15,6 +15,7 @@ const inputSchema = z.object({
   email: z.string().min(3).max(160),
   otp: z.string().min(1).max(12),
   displayName: z.string().max(80).optional(),
+  mode: z.enum(["login", "signup"]).optional(),
 });
 
 export async function signInWithCampusPass(
@@ -25,6 +26,7 @@ export async function signInWithCampusPass(
     email: formData.get("email"),
     otp: formData.get("otp"),
     displayName: formData.get("displayName") || undefined,
+    mode: formData.get("mode") || undefined,
   });
 
   if (!parsed.success) {
@@ -43,9 +45,15 @@ export async function signInWithCampusPass(
 
   await setCampusProfile(result.profile);
   revalidatePath("/");
+
+  // Sign-up and log-in share one flow: the account is created on first use.
+  // Only the confirmation copy differs so the user knows what happened.
+  const isSignup = parsed.data.mode === "signup" || !!parsed.data.displayName;
   return {
     status: "success",
-    message: `Signed in as ${result.profile.displayName}.`,
+    message: isSignup
+      ? `Account created — campus connected as ${result.profile.displayName}.`
+      : `Signed in as ${result.profile.displayName}. Campus connected.`,
   };
 }
 

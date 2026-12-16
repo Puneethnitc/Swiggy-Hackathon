@@ -15,25 +15,4 @@ export const DEMO_CAMPUS = {
   lng: 77.5946,
 } as const;
 
-export const DEMO_STUDENTS = [
-  {
-    id: "00000000-0000-4000-8000-00000000a001",
-    name: "Aarav Menon",
-    email: "aarav@demo.edu",
-  },
-  {
-    id: "00000000-0000-4000-8000-00000000a002",
-    name: "Diya Sharma",
-    email: "diya@demo.edu",
-  },
-  {
-    id: "00000000-0000-4000-8000-00000000a003",
-    name: "Kabir Rao",
-    email: "kabir@demo.edu",
-  },
-  {
-    id: "00000000-0000-4000-8000-00000000a004",
-    name: "Meera Iyer",
-    email: "meera@demo.edu",
-  },
-] as const;
+

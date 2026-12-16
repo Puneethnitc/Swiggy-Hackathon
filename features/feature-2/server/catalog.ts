@@ -25,31 +25,27 @@ const DEFAULT_FOOD_QUERY = "biryani";
 const DEFAULT_INSTAMART_QUERY = "snacks";
 const MAX_STORES = 12;
 const MAX_DISHES = 20;
-const MAX_RETRIES = 3;
-const RETRY_DELAY_MS = 2000;
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+/**
+ * In-flight de-duplication: concurrent identical reads share one MCP call.
+ * The Swiggy MCP wrappers already retry internally (retry: true) using
+ * Swiggy's own Retry-After header, so we must NOT retry again here — doing so
+ * multiplied attempts 3x3=9 and made every page load hang for 25-50s. We only
+ * collapse concurrent duplicate calls (React Strict Mode double-mounts, the
+ * order page fires several effects at once) so a single page load issues one
+ * MCP call per distinct read instead of many. The entry is cleared on settle,
+ * so sequential calls (including tests) each issue a fresh call.
+ */
+const inFlight = new Map<string, Promise<unknown>>();
 
-async function withRetry<T>(
-  fn: () => Promise<T>,
-  maxRetries: number = MAX_RETRIES,
-): Promise<T> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (error) {
-      lastError = error;
-      if (error instanceof McpError && error.code === "RATE_LIMITED") {
-        await sleep(RETRY_DELAY_MS * (attempt + 1));
-        continue;
-      }
-      throw error;
-    }
-  }
-  throw lastError;
+function dedupe<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const existing = inFlight.get(key);
+  if (existing) return existing as Promise<T>;
+  const promise = fn().finally(() => {
+    inFlight.delete(key);
+  });
+  inFlight.set(key, promise);
+  return promise;
 }
 
 export function toMcpMessage(error: unknown): string {
@@ -76,11 +72,9 @@ export async function listStores(
 
   try {
     const addressId = options.addressId ?? (await resolveAddressId());
-    const result = await withRetry(() =>
-      searchRestaurants({
-        query: options.query?.trim() || DEFAULT_FOOD_QUERY,
-        addressId,
-      }),
+    const query = options.query?.trim() || DEFAULT_FOOD_QUERY;
+    const result = await dedupe(`searchRestaurants:${addressId}:${query}`, () =>
+      searchRestaurants({ query, addressId }),
     );
     const stores = result.restaurants
       .filter((restaurant) => restaurant.id !== "")
@@ -99,7 +93,7 @@ export async function listStores(
       }))
       .slice(0, MAX_STORES);
     if (stores.length > 0) return stores;
-  } catch (error) {
+  } catch {
     if (getMcpConfig().mode !== "live") {
       return DEMO_FOOD_STORES;
     }
@@ -119,12 +113,10 @@ export async function loadCatalog(input: {
   const addressId = input.addressId ?? (await resolveAddressId());
 
   if (input.vertical === "food") {
-    const menu = await withRetry(() =>
-      getRestaurantMenu({
-        restaurantId: input.storeId,
-        addressId,
-      }),
-    );
+    const menu = await getRestaurantMenu({
+      restaurantId: input.storeId,
+      addressId,
+    });
     if (menu.restaurant.id !== input.storeId) {
       throw new Error("Unknown restaurant. Pick a store from the list.");
     }
@@ -154,12 +146,10 @@ export async function loadCatalog(input: {
     };
   }
 
-  const products = await withRetry(() =>
-    searchProducts({
-      query: DEFAULT_INSTAMART_QUERY,
-      addressId,
-    }),
-  );
+  const products = await searchProducts({
+    query: DEFAULT_INSTAMART_QUERY,
+    addressId,
+  });
   const items: CatalogItem[] = products.flatMap((product) =>
     product.variants
       .filter((variant) => variant.inStock && variant.pricePaise >= 0)
@@ -187,7 +177,7 @@ export async function loadCatalog(input: {
 }
 
 export async function listSavedAddresses(): Promise<AddressOption[]> {
-  const addresses = await withRetry(() => getAddresses());
+  const addresses = await dedupe("getAddresses", () => getAddresses());
   return addresses
     .filter((address) => address.id !== "")
     .map((address) => ({
@@ -211,12 +201,10 @@ export async function searchCampusDishes(
 ): Promise<DishHit[]> {
   const resolvedAddressId =
     addressId ?? (await resolveAddressId());
-  const dishes = await withRetry(() =>
-    searchDishes({
-      query,
-      addressId: resolvedAddressId,
-    }),
-  );
+  const dishes = await searchDishes({
+    query,
+    addressId: resolvedAddressId,
+  });
   return dishes
     .filter((dish) => dish.id !== "" && dish.restaurantId !== "")
     .slice(0, MAX_DISHES)
@@ -233,7 +221,7 @@ export async function searchCampusDishes(
 
 export async function resolveAddressId(): Promise<string | undefined> {
   try {
-    const addresses = await withRetry(() => getAddresses());
+    const addresses = await dedupe("getAddresses", () => getAddresses());
     const id = addresses[0]?.id;
     return id ?? undefined;
   } catch {

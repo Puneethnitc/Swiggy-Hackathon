@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DEMO_CAMPUS } from "@/shared/config/demo";
 import { rupeesToPaise } from "@/shared/lib/money";
 import { Button, buttonStyles } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
-import { ErrorState } from "@/shared/ui/primitives/error-state";
 import { FeatureHeader } from "@/features/feature-2/components/feature-header";
 import { LiveBadge } from "@/features/feature-2/components/live-badge";
 import { useLiveSync } from "@/features/feature-2/hooks/use-live-sync";
@@ -44,6 +43,9 @@ export function CreateOrder({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null | undefined>(undefined);
   const [commerceLoading, setCommerceLoading] = useState(true);
+  const [oauthResult, setOauthResult] = useState<
+    { ok: boolean; message: string } | null
+  >(null);
 
   const live = useLiveSync({
     campusId: actor.campusId,
@@ -70,17 +72,35 @@ export function CreateOrder({
     }
   }, []);
 
+  // One-time boot: surface the Swiggy OAuth redirect result
+  // (?swiggy=connected|error) from the callback, then load the commerce
+  // context. The ref guard keeps React Strict Mode's dev double-mount from
+  // issuing duplicate getCommerceContextAction calls (which hammered Swiggy
+  // and triggered the 429 storm). The OAuth callback is a full browser
+  // redirect, so a fresh connect remounts this component and re-runs boot.
+  const bootedRef = useRef(false);
   useEffect(() => {
-    let active = true;
-    void Promise.resolve().then(() => {
-      void loadCommerceContext();
-    });
-    return () => {
-      active = false;
-    };
+    if (bootedRef.current) return;
+    bootedRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const swiggy = params.get("swiggy");
+    if (swiggy) {
+      const reason = params.get("reason");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOauthResult({
+        ok: swiggy === "connected",
+        message:
+          swiggy === "connected"
+            ? "Swiggy connected. Loading live restaurants…"
+            : `Swiggy connection failed${reason ? `: ${reason}` : ""}. Please retry.`,
+      });
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+    void loadCommerceContext();
   }, [loadCommerceContext]);
 
-  // Load restaurants (Food only) from the selected address
+  // Load restaurants (Food only) for the resolved address. Keyed on address
+  // only — auto-selecting a store must never re-fetch the list.
   useEffect(() => {
     if (address === undefined) return;
     let active = true;
@@ -98,14 +118,12 @@ export function CreateOrder({
         return;
       }
       setStores(result.data);
-      if (result.data.length > 0 && !storeId) {
-        setStoreId(result.data[0].id);
-      }
+      setStoreId((current) => current || result.data[0]?.id || "");
     });
     return () => {
       active = false;
     };
-  }, [address, storeId]);
+  }, [address]);
 
   const selectedStore = stores.find((store) => store.id === storeId);
 
@@ -203,6 +221,33 @@ export function CreateOrder({
         }
       />
 
+      {oauthResult ? (
+        <div
+          className={`rounded-xl border p-4 ${
+            oauthResult.ok
+              ? "border-mint/30 bg-mint-soft"
+              : "border-warning/30 bg-warning/5"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p
+              className={`text-sm font-semibold ${
+                oauthResult.ok ? "text-mint" : "text-warning"
+              }`}
+            >
+              {oauthResult.message}
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setOauthResult(null)}
+            >
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       {commerceLoading ? (
         <div className="space-y-2">
           <div className="h-8 w-48 rounded-xl bg-surface-raised animate-pulse" />
@@ -213,15 +258,9 @@ export function CreateOrder({
         <div className="rounded-xl border border-warning/30 bg-warning/5 p-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-warning">Swiggy not connected</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                window.location.assign("/api/auth/swiggy/connect");
-              }}
-            >
+            <Link href="/api/auth/swiggy/connect" className={buttonStyles("ghost", "sm")}>
               Connect Swiggy
-            </Button>
+            </Link>
           </div>
           <p className="mt-1 text-xs text-warning">
             Connect your Swiggy account to see live restaurants and place real orders.
@@ -269,16 +308,12 @@ export function CreateOrder({
               <>
                 <p className="text-sm text-muted">{error}</p>
                 {mcp?.mode === "live" && !mcp.connected ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="mt-3"
-                    onClick={() => {
-                      window.location.assign("/api/auth/swiggy/connect");
-                    }}
+                  <Link
+                    href="/api/auth/swiggy/connect"
+                    className={buttonStyles("ghost", "sm", "mt-3")}
                   >
                     Connect Swiggy
-                  </Button>
+                  </Link>
                 ) : null}
                 <Button
                   variant="secondary"
@@ -297,16 +332,12 @@ export function CreateOrder({
                 <p className="mt-0.5 text-xs text-muted">
                   Live mode requires a Swiggy connection to load restaurants.
                 </p>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => {
-                    window.location.assign("/api/auth/swiggy/connect");
-                  }}
+                <Link
+                  href="/api/auth/swiggy/connect"
+                  className={buttonStyles("ghost", "sm", "mt-3")}
                 >
                   Connect Swiggy
-                </Button>
+                </Link>
               </div>
             ) : (
               <p className="text-sm text-muted">
