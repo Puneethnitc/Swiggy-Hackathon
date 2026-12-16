@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDemoModes } from "@/shared/config/env";
 import { getSupabaseServiceClient } from "@/shared/supabase/server";
 import type {
+  AddressOption,
   Actor,
   ActionResult,
   CommerceContext,

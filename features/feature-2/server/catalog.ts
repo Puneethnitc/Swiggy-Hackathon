@@ -207,10 +207,12 @@ export async function searchCampusDishes(
   query: string,
   addressId?: string,
 ): Promise<DishHit[]> {
+  const resolvedAddressId =
+    addressId ?? (await resolveAddressId());
   const dishes = await withRetry(() =>
     searchDishes({
       query,
-      addressId: addressId ?? (await resolveAddressId()),
+      addressId: resolvedAddressId,
     }),
   );
   return dishes

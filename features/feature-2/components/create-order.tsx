@@ -214,7 +214,7 @@ export function CreateOrder({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-warning">Swiggy not connected</span>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={() => {
                 window.location.assign("/api/auth/swiggy/connect");
@@ -270,7 +270,7 @@ export function CreateOrder({
                 <p className="text-sm text-muted">{error}</p>
                 {mcp?.mode === "live" && !mcp.connected ? (
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     className="mt-3"
                     onClick={() => {
