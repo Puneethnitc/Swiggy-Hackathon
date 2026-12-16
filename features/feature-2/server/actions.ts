@@ -133,8 +133,15 @@ export async function getCommerceContextAction(): Promise<
 > {
   return withActor(async () => {
     const tokens = await readStoredTokens();
+    let address: AddressOption | null = null;
+    try {
+      address = await primarySavedAddress();
+    } catch {
+      // Address lookup may fail if Swiggy is rate-limiting; that's OK,
+      // we still want to show the MCP connection status.
+    }
     return {
-      address: await primarySavedAddress(),
+      address,
       mcp: {
         mode: getDemoModes().swiggy,
         connected: getDemoModes().swiggy === "live" && !!tokens,

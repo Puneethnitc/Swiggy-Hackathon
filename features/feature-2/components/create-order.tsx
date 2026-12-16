@@ -43,6 +43,7 @@ export function CreateOrder({
   const [feeRupees, setFeeRupees] = useState("25");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null | undefined>(undefined);
+  const [commerceLoading, setCommerceLoading] = useState(true);
 
   const live = useLiveSync({
     campusId: actor.campusId,
@@ -50,29 +51,34 @@ export function CreateOrder({
   });
 
   // Load commerce context (address + MCP mode)
+  const loadCommerceContext = useCallback(async () => {
+    setCommerceLoading(true);
+    setError(null);
+    const result = await getCommerceContextAction();
+    setCommerceLoading(false);
+    if (result.ok) {
+      const primary = result.data.address;
+      setAddress(primary);
+      setMcp(result.data.mcp);
+      if (primary) {
+        setLocation(`${primary.label}, ${primary.addressLine}`);
+      }
+    } else {
+      setAddress(null);
+      setMcp(null);
+      setError(result.error);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
-    void Promise.resolve().then(async () => {
-      const result = await getCommerceContextAction();
-      if (!active) return;
-      if (result.ok) {
-        const primary = result.data.address;
-        setAddress(primary);
-        setMcp(result.data.mcp);
-        if (primary) {
-          setLocation(
-            `${primary.label}, ${primary.addressLine}`,
-          );
-        }
-      } else {
-        setAddress(null);
-        setError(result.error);
-      }
+    void Promise.resolve().then(() => {
+      void loadCommerceContext();
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadCommerceContext]);
 
   // Load restaurants (Food only) from the selected address
   useEffect(() => {
@@ -145,6 +151,26 @@ export function CreateOrder({
     onCreated(result.data.orderId);
   }
 
+  async function handleRetry() {
+    setError(null);
+    setStoresLoading(true);
+    if (address) {
+      const result = await listStoresAction("food", {
+        addressId: address.id,
+      });
+      setStoresLoading(false);
+      if (!result.ok) {
+        setError(result.error);
+        setStores([]);
+        return;
+      }
+      setStores(result.data);
+      if (result.data.length > 0 && !storeId) {
+        setStoreId(result.data[0].id);
+      }
+    }
+  }
+
   return (
     <div className="space-y-5">
       <FeatureHeader
@@ -177,16 +203,49 @@ export function CreateOrder({
         }
       />
 
-      {error ? (
-        <ErrorState
-          title="Could not load restaurants"
-          description={error}
-          action={
-            <Button variant="secondary" onClick={() => setError(null)}>
-              Dismiss
+      {commerceLoading ? (
+        <div className="space-y-2">
+          <div className="h-8 w-48 rounded-xl bg-surface-raised animate-pulse" />
+        </div>
+      ) : null}
+
+      {error && mcp?.mode === "live" && mcp.connected !== true ? (
+        <div className="rounded-xl border border-warning/30 bg-warning/5 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-warning">Swiggy not connected</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                window.location.assign("/api/auth/swiggy/connect");
+              }}
+            >
+              Connect Swiggy
             </Button>
-          }
-        />
+          </div>
+          <p className="mt-1 text-xs text-warning">
+            Connect your Swiggy account to see live restaurants and place real orders.
+          </p>
+        </div>
+      ) : null}
+
+      {error && mcp?.mode !== "live" ? (
+        <div className="rounded-xl border border-border/30 bg-surface-raised p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-ink">Could not load Swiggy data</p>
+              <p className="mt-0.5 text-xs text-muted">{error}</p>
+            </div>
+            <div className="flex gap-2 mt-2">
+              <Button variant="secondary" size="sm" onClick={loadCommerceContext}>
+                Retry
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setError(null)}>
+                Dismiss
+              </Button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       <Card className="space-y-4">
@@ -206,9 +265,35 @@ export function CreateOrder({
           </div>
         ) : stores.length === 0 ? (
           <div className="rounded-xl border border-border bg-surface p-6 text-center">
-            <p className="text-sm text-muted">
-              No Swiggy restaurants found near this address right now.
-            </p>
+            {error ? (
+              <>
+                <p className="text-sm text-muted">{error}</p>
+                {mcp?.mode === "live" && !mcp.connected ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => {
+                      window.location.assign("/api/auth/swiggy/connect");
+                    }}
+                  >
+                    Connect Swiggy
+                  </Button>
+                ) : null}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-3"
+                  onClick={handleRetry}
+                >
+                  Retry
+                </Button>
+              </>
+            ) : (
+              <p className="text-sm text-muted">
+                No Swiggy restaurants found near this address right now.
+              </p>
+            )}
           </div>
         ) : (
           <div role="radiogroup" className="grid gap-2">

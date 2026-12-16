@@ -25,6 +25,32 @@ const DEFAULT_FOOD_QUERY = "biryani";
 const DEFAULT_INSTAMART_QUERY = "snacks";
 const MAX_STORES = 12;
 const MAX_DISHES = 20;
+const MAX_RETRIES = 3;
+const RETRY_DELAY_MS = 2000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function withRetry<T>(
+  fn: () => Promise<T>,
+  maxRetries: number = MAX_RETRIES,
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+      if (error instanceof McpError && error.code === "RATE_LIMITED") {
+        await sleep(RETRY_DELAY_MS * (attempt + 1));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
+}
 
 export function toMcpMessage(error: unknown): string {
   if (error instanceof McpError) {
@@ -32,7 +58,7 @@ export function toMcpMessage(error: unknown): string {
       return "Swiggy is rate-limiting requests (429). Wait a few seconds and retry.";
     }
     if (error.code === "AUTH_REQUIRED") {
-      return "Live Swiggy MCP needs an OAuth connection. Use the local commerce adapter for this environment.";
+      return "Live Swiggy MCP needs an OAuth connection. Connect Swiggy from the order page.";
     }
     if (error.code === "TIMEOUT" || error.code === "UNAVAILABLE") {
       return "Swiggy did not respond. Check the connection and retry.";
@@ -50,10 +76,12 @@ export async function listStores(
 
   try {
     const addressId = options.addressId ?? (await resolveAddressId());
-    const result = await searchRestaurants({
-      query: options.query?.trim() || DEFAULT_FOOD_QUERY,
-      addressId,
-    });
+    const result = await withRetry(() =>
+      searchRestaurants({
+        query: options.query?.trim() || DEFAULT_FOOD_QUERY,
+        addressId,
+      }),
+    );
     const stores = result.restaurants
       .filter((restaurant) => restaurant.id !== "")
       .map((restaurant) => ({
@@ -72,12 +100,12 @@ export async function listStores(
       .slice(0, MAX_STORES);
     if (stores.length > 0) return stores;
   } catch (error) {
-    if (getMcpConfig().mode === "live") throw error;
+    if (getMcpConfig().mode !== "live") {
+      return DEMO_FOOD_STORES;
+    }
+    throw error;
   }
-  if (getMcpConfig().mode === "live") {
-    throw new Error("Swiggy returned no campus restaurants right now.");
-  }
-  return DEMO_FOOD_STORES;
+  throw new Error("Swiggy returned no campus restaurants right now.");
 }
 
 export async function loadCatalog(input: {
@@ -89,10 +117,12 @@ export async function loadCatalog(input: {
   const addressId = input.addressId ?? (await resolveAddressId());
 
   if (input.vertical === "food") {
-    const menu = await getRestaurantMenu({
-      restaurantId: input.storeId,
-      addressId,
-    });
+    const menu = await withRetry(() =>
+      getRestaurantMenu({
+        restaurantId: input.storeId,
+        addressId,
+      }),
+    );
     if (menu.restaurant.id !== input.storeId) {
       throw new Error("Unknown restaurant. Pick a store from the list.");
     }
@@ -122,10 +152,12 @@ export async function loadCatalog(input: {
     };
   }
 
-  const products = await searchProducts({
-    query: DEFAULT_INSTAMART_QUERY,
-    addressId,
-  });
+  const products = await withRetry(() =>
+    searchProducts({
+      query: DEFAULT_INSTAMART_QUERY,
+      addressId,
+    }),
+  );
   const items: CatalogItem[] = products.flatMap((product) =>
     product.variants
       .filter((variant) => variant.inStock && variant.pricePaise >= 0)
@@ -153,7 +185,7 @@ export async function loadCatalog(input: {
 }
 
 export async function listSavedAddresses(): Promise<AddressOption[]> {
-  const addresses = await getAddresses();
+  const addresses = await withRetry(() => getAddresses());
   return addresses
     .filter((address) => address.id !== "")
     .map((address) => ({
@@ -175,10 +207,12 @@ export async function searchCampusDishes(
   query: string,
   addressId?: string,
 ): Promise<DishHit[]> {
-  const dishes = await searchDishes({
-    query,
-    addressId: addressId ?? (await resolveAddressId()),
-  });
+  const dishes = await withRetry(() =>
+    searchDishes({
+      query,
+      addressId: addressId ?? (await resolveAddressId()),
+    }),
+  );
   return dishes
     .filter((dish) => dish.id !== "" && dish.restaurantId !== "")
     .slice(0, MAX_DISHES)
@@ -194,7 +228,7 @@ export async function searchCampusDishes(
 }
 
 export async function resolveAddressId(): Promise<string> {
-  const addresses = await getAddresses();
+  const addresses = await withRetry(() => getAddresses());
   const id = addresses[0]?.id;
   if (!id) {
     throw new Error("No saved campus address is available for placement.");
