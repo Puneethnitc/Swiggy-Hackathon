@@ -2,8 +2,6 @@
 
 import Image from "next/image";
 import { formatPaise } from "@/shared/lib/money";
-import { Button } from "@/shared/ui/primitives/button";
-import { Card } from "@/shared/ui/primitives/card";
 import type { StoreOption } from "@/features/feature-2/lib/types";
 
 interface RestaurantCardProps {
@@ -18,22 +16,15 @@ export function RestaurantCard({
   onSelect,
 }: RestaurantCardProps) {
   const cuisines = store.cuisines?.slice(0, 2).join(" · ") || "";
-  const ratingLine =
-    store.avgRating !== undefined
-      ? `${store.avgRating.toFixed(1)} · ${store.costForTwoPaise
-          ? formatPaise(store.costForTwoPaise)
-          : "—"} for two`
-      : "";
-  const deliveryLine =
-    store.etaMinutes !== undefined || store.distanceKm !== undefined
-      ? `${store.etaMinutes ? `${store.etaMinutes} min` : ""}${
-          store.distanceKm !== undefined ? ` · ${store.distanceKm.toFixed(1)} km` : ""
-        }`
-      : "";
+  const ratingText =
+    store.avgRating !== undefined ? store.avgRating.toFixed(1) : "—";
+  const costText =
+    store.costForTwoPaise !== undefined
+      ? formatPaise(store.costForTwoPaise)
+      : "—";
 
   return (
-    <Card
-      className={cnStoreCard(selected)}
+    <article
       onClick={onSelect}
       role="button"
       tabIndex={0}
@@ -43,72 +34,71 @@ export function RestaurantCard({
           onSelect();
         }
       }}
+      className={`
+        group block cursor-pointer transition-all duration-150
+        rounded-xl border p-1
+        ${selected
+          ? "border-orange-500 bg-orange-50/50"
+          : "border-border hover:border-border hover:shadow-sm"}
+      `}
     >
-      <div className="flex flex-col gap-2">
-        {/* Image + offer badge */}
-        <div className="relative aspect-video rounded-xl bg-surface overflow-hidden">
-          {store.imageUrl ? (
-            <Image
-              src={store.imageUrl}
-              alt=""
-              fill
-              className="object-cover"
-              sizes="(max-width: 640px) 100vw, 33vw"
-              priority
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-muted text-sm">
-              No image
-            </div>
-          )}
-          {store.offer && (
-            <span className="absolute top-2 left-2 rounded-md bg-primary px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">
-              {store.offer}
-            </span>
-          )}
-        </div>
-
-        {/* Name + rating line */}
-        <div className="flex items-baseline gap-1">
-          <span className="text-sm font-semibold text-ink truncate">
+      <div className="relative h-32 w-full overflow-hidden rounded-lg bg-surface-raised">
+        {store.imageUrl ? (
+          <Image
+            src={store.imageUrl}
+            alt=""
+            fill
+            className="object-cover group-hover:scale-105 transition-transform duration-200"
+            sizes="(max-width: 640px) 100vw, 33vw"
+            priority
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-surface-raised">
+            <span className="text-[10px] text-muted">No image</span>
+          </div>
+        )}
+        {/* Offer badge - Swiggy green */}
+        {store.offer && (
+          <span className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 rounded-md bg-mint px-2 py-0.5 text-[9px] font-bold text-white shadow-sm">
+            <span className="w-1 h-1 rounded-full bg-white" />
+            {store.offer}
+          </span>
+        )}
+        {/* ETA badge */}
+        {store.etaMinutes !== undefined && (
+          <span className="absolute bottom-2 left-2 z-20 inline-flex items-center gap-1 rounded-md bg-black/[60] px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+            <span className="w-1 h-1 rounded-full bg-white" />
+            {store.etaMinutes} min
+          </span>
+        )}
+        {/* Store name overlay */}
+        <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/80 to-transparent z-10">
+          <span className="text-sm font-bold text-white shadow-sm truncate">
             {store.name}
           </span>
-          {ratingLine ? (
-            <span className="text-[11px] text-muted">{ratingLine}</span>
-          ) : null}
         </div>
-
-        {/* Cuisines + delivery */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted">
-          {cuisines ? <span>{cuisines}</span> : null}
-          {deliveryLine ? (
-            <>
-              <span className="mx-0.5">·</span>
-              <span>{deliveryLine}</span>
-            </>
-          ) : null}
-        </div>
-
-        {/* Select button */}
-        <Button
-          variant="secondary"
-          size="sm"
-          className="w-full"
-          disabled={selected}
-          onClick={onSelect}
-        >
-          {selected ? "Selected" : "Add to order"}
-        </Button>
       </div>
-    </Card>
-  );
-}
 
-function cnStoreCard(selected: boolean): string {
-  return (
-    "cursor-pointer transition-all duration-150 hover:shadow-md " +
-    (selected
-      ? "border-primary bg-primary/5"
-      : "border-border hover:border-primary/40")
+      <div className="mt-2 flex flex-col gap-1">
+        <div className="flex items-baseline gap-1">
+          <span className="text-[10px] font-bold text-muted">
+            {ratingText}
+          </span>
+          <span className="text-[10px] text-muted">
+            · {costText} for two
+          </span>
+        </div>
+        {cuisines ? (
+          <p className="mt-0.5 text-[10px] text-muted truncate">
+            {cuisines}
+          </p>
+        ) : null}
+        {store.areaName && store.distanceKm !== undefined ? (
+          <p className="mt-0.5 text-[10px] text-muted truncate">
+            {store.areaName} · {store.distanceKm.toFixed(1)} km
+          </p>
+        ) : null}
+      </div>
+    </article>
   );
 }
