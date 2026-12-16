@@ -3,9 +3,11 @@ import { getRestaurantMenu, searchRestaurants } from "@/shared/mcp/tools/food";
 import { visionJson } from "@/shared/nim/client";
 import {
   analyzeWithCache,
+  buildScanCacheKey,
   createScanResult,
   type AnalysisDependencies,
 } from "@/features/feature-1/lib/analysis";
+import { SCAN_RESULT_VERSION } from "@/features/feature-1/lib/constants";
 import { DEMO_DISHES, DEMO_MENU } from "@/features/feature-1/lib/fixtures";
 import { MENU_SYSTEM_PROMPT, MENU_USER_PROMPT } from "@/features/feature-1/lib/prompts";
 import { ScanCache } from "@/features/feature-1/lib/scan-cache";
@@ -216,5 +218,70 @@ describe("menu analysis", () => {
     expect(result.warnings).toContainEqual(
       expect.objectContaining({ kind: "deals", code: "FEWER_LIVE_DEALS" }),
     );
+  });
+
+  it("scopes server cache keys by SCAN_RESULT_VERSION, nimMode, and mcpMode", async () => {
+    const cache = new ScanCache<ScanResult>();
+    const parseMenu = vi.fn(async () => ({ menu: DEMO_MENU, mode: "live" as const }));
+    const searchDishes = vi.fn(async () => ({ dishes: DEMO_DISHES, mode: "live" as const }));
+    const dependencies = { ...mockDependencies, parseMenu, searchDishes };
+
+    const mockKey = buildScanCacheKey({
+      version: SCAN_RESULT_VERSION,
+      nimMode: "mock",
+      mcpMode: "mock",
+      owner: "guest",
+      imageHash: HASH,
+    });
+    const liveNimKey = buildScanCacheKey({
+      version: SCAN_RESULT_VERSION,
+      nimMode: "live",
+      mcpMode: "mock",
+      owner: "guest",
+      imageHash: HASH,
+    });
+    const liveBothKey = buildScanCacheKey({
+      version: SCAN_RESULT_VERSION,
+      nimMode: "live",
+      mcpMode: "live",
+      owner: "guest",
+      imageHash: HASH,
+    });
+    const oldVersionKey = buildScanCacheKey({
+      version: 1,
+      nimMode: "mock",
+      mcpMode: "mock",
+      owner: "guest",
+      imageHash: HASH,
+    });
+
+    expect(new Set([mockKey, liveNimKey, liveBothKey, oldVersionKey]).size).toBe(4);
+
+    const first = await analyzeWithCache(
+      { cacheKey: mockKey, imageHash: HASH, imageDataUrl: "same" },
+      cache,
+      dependencies,
+    );
+    const repeat = await analyzeWithCache(
+      { cacheKey: mockKey, imageHash: HASH, imageDataUrl: "same" },
+      cache,
+      dependencies,
+    );
+    const switchedNim = await analyzeWithCache(
+      { cacheKey: liveNimKey, imageHash: HASH, imageDataUrl: "same" },
+      cache,
+      dependencies,
+    );
+    const switchedMcp = await analyzeWithCache(
+      { cacheKey: liveBothKey, imageHash: HASH, imageDataUrl: "same" },
+      cache,
+      dependencies,
+    );
+
+    expect(first.cached).toBe(false);
+    expect(repeat.cached).toBe(true);
+    expect(switchedNim.cached).toBe(false);
+    expect(switchedMcp.cached).toBe(false);
+    expect(parseMenu).toHaveBeenCalledTimes(3);
   });
 });

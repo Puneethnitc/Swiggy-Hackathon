@@ -69,6 +69,13 @@ export const scanResultSchema = z
   })
   .strict();
 
+export const storedScanResultSchema = z
+  .object({
+    ...scanResultSchema.shape,
+    version: z.union([z.literal(1), z.literal(SCAN_RESULT_VERSION)]),
+  })
+  .strict();
+
 export const analyzeMenuInputSchema = z
   .object({
     imageDataUrl: z.string(),
@@ -84,6 +91,7 @@ export type MealScore = z.infer<typeof mealScoreSchema>;
 export type EscapeDeal = z.infer<typeof escapeDealSchema>;
 export type ScanWarning = z.infer<typeof scanWarningSchema>;
 export type ScanResult = z.infer<typeof scanResultSchema>;
+export type StoredScanResult = z.infer<typeof storedScanResultSchema>;
 export type AnalyzeMenuInput = z.infer<typeof analyzeMenuInputSchema>;
 
 export type AnalyzeMenuResponse =

@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { getCampusProfile } from "@/shared/auth/profile";
-import { clientEnv, getMcpConfig } from "@/shared/config/env";
+import { clientEnv, getMcpConfig, getNimConfig } from "@/shared/config/env";
 import { sha256Hex } from "@/shared/lib/hash";
 import {
   getAddresses,
@@ -12,11 +12,15 @@ import {
 } from "@/shared/mcp/tools/food";
 import type { Dish, Restaurant, StoreMenu } from "@/shared/mcp/tools/types";
 import { visionJson } from "@/shared/nim/client";
-import { analyzeWithCache } from "@/features/feature-1/lib/analysis";
+import {
+  analyzeWithCache,
+  buildScanCacheKey,
+} from "@/features/feature-1/lib/analysis";
 import {
   MAX_DATA_URL_LENGTH,
   MAX_IMAGE_BYTES,
   SCAN_CACHE_LIMIT,
+  SCAN_RESULT_VERSION,
 } from "@/features/feature-1/lib/constants";
 import { MENU_SYSTEM_PROMPT, MENU_USER_PROMPT } from "@/features/feature-1/lib/prompts";
 import { ScanCache } from "@/features/feature-1/lib/scan-cache";
@@ -239,9 +243,19 @@ export async function analyzeMenuImage(
     // The signed demo Campus Pass isolates cached scans without persisting PII.
     const profile = await getCampusProfile();
     const owner = profile ? await sha256Hex(profile.email) : "guest";
+    const nimMode = getNimConfig().mode;
     const mcpMode = getMcpConfig().mode;
     const result = await analyzeWithCache(
-      { ...input, cacheKey: `${owner}:${input.imageHash}` },
+      {
+        ...input,
+        cacheKey: buildScanCacheKey({
+          version: SCAN_RESULT_VERSION,
+          nimMode,
+          mcpMode,
+          owner,
+          imageHash: input.imageHash,
+        }),
+      },
       scanCache,
       {
         parseMenu: async (imageDataUrl) => {

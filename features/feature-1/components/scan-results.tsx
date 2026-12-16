@@ -5,14 +5,14 @@ import { formatPaise } from "@/shared/lib/money";
 import { Button, buttonStyles } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
 import { buildGroupOrderUrl } from "@/features/feature-1/lib/handoff";
-import type { ScanResult } from "@/features/feature-1/lib/schema";
+import type { StoredScanResult } from "@/features/feature-1/lib/schema";
 
 export function ScanResults({
   result,
   retrying,
   onRetry,
 }: {
-  result: ScanResult;
+  result: StoredScanResult;
   retrying: boolean;
   onRetry?: () => void;
 }) {

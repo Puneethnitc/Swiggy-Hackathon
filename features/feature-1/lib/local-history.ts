@@ -1,12 +1,16 @@
 import { z } from "zod";
-import { SCAN_HISTORY_LIMIT } from "@/features/feature-1/lib/constants";
+import {
+  SCAN_HISTORY_LIMIT,
+  SCAN_RESULT_VERSION,
+} from "@/features/feature-1/lib/constants";
 import {
   scanResultSchema,
+  storedScanResultSchema,
   type ScanResult,
 } from "@/features/feature-1/lib/schema";
 
 const STORAGE_KEY = "messpass.scan-history.v1";
-const historyEntrySchema = z.object({ result: scanResultSchema }).strict();
+const historyEntrySchema = z.object({ result: storedScanResultSchema }).strict();
 export type ScanHistoryEntry = z.infer<typeof historyEntrySchema>;
 
 export interface StorageLike {
@@ -44,9 +48,12 @@ export function findCachedScan(
   storage?: StorageLike | null,
 ): ScanResult | null {
   const entry = readScanHistory(storage).find(
-    ({ result }) => result.imageHash === imageHash,
+    ({ result }) =>
+      result.imageHash === imageHash && result.version === SCAN_RESULT_VERSION,
   );
-  return entry ? { ...entry.result, cached: true } : null;
+  if (!entry) return null;
+  const parsed = scanResultSchema.safeParse({ ...entry.result, cached: true });
+  return parsed.success ? parsed.data : null;
 }
 
 export function saveScanHistory(

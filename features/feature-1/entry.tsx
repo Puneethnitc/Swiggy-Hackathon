@@ -16,14 +16,14 @@ import {
   saveScanHistory,
   type ScanHistoryEntry,
 } from "@/features/feature-1/lib/local-history";
-import type { ScanResult } from "@/features/feature-1/lib/schema";
+import type { StoredScanResult } from "@/features/feature-1/lib/schema";
 import { analyzeMenuImage } from "@/features/feature-1/server/analyze-menu";
 
 export default function MessPassEntry({ subpath }: { subpath: string[] }) {
   const [phase, setPhase] = useState<ScanPhase>("idle");
   const [progress, setProgress] = useState(0);
   const [image, setImage] = useState<PreparedMenuImage | null>(null);
-  const [result, setResult] = useState<ScanResult | null>(null);
+  const [result, setResult] = useState<StoredScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<ScanHistoryEntry[]>([]);
   const historyFirst = subpath[0] === "history";
@@ -96,7 +96,7 @@ export default function MessPassEntry({ subpath }: { subpath: string[] }) {
     setPhase("idle");
   };
 
-  const selectHistory = (selected: ScanResult) => {
+  const selectHistory = (selected: StoredScanResult) => {
     setImage(null);
     setError(null);
     setResult(selected);

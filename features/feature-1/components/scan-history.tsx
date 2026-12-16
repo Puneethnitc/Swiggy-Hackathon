@@ -2,14 +2,14 @@
 
 import { Card } from "@/shared/ui/primitives/card";
 import type { ScanHistoryEntry } from "@/features/feature-1/lib/local-history";
-import type { ScanResult } from "@/features/feature-1/lib/schema";
+import type { StoredScanResult } from "@/features/feature-1/lib/schema";
 
 export function ScanHistory({
   entries,
   onSelect,
 }: {
   entries: ScanHistoryEntry[];
-  onSelect(result: ScanResult): void;
+  onSelect(result: StoredScanResult): void;
 }) {
   return (
     <Card className="p-4 sm:p-5">

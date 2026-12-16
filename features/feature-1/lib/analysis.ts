@@ -202,6 +202,16 @@ export async function createScanResult(input: {
   };
 }
 
+export function buildScanCacheKey(params: {
+  version: number;
+  nimMode: "mock" | "live";
+  mcpMode: "mock" | "live";
+  owner: string;
+  imageHash: string;
+}): string {
+  return `${params.version}:${params.nimMode}:${params.mcpMode}:${params.owner}:${params.imageHash}`;
+}
+
 export async function analyzeWithCache(input: {
   cacheKey: string;
   imageHash: string;

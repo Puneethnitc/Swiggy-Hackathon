@@ -48,4 +48,21 @@ describe("local scan history", () => {
     expect(readScanHistory(storage)).toEqual([]);
     expect(findCachedScan("a".repeat(64), storage)).toBeNull();
   });
+
+  it("preserves legacy v1 scan history for display while rejecting v1 cache hits", async () => {
+    const storage = new MemoryStorage();
+    const legacyHash = "f".repeat(64);
+    const v2Result = await resultFor(legacyHash);
+    const v1Entry = { result: { ...v2Result, version: 1, cached: false } };
+    storage.setItem("messpass.scan-history.v1", JSON.stringify([v1Entry]));
+
+    expect(readScanHistory(storage)).toHaveLength(1);
+    expect(readScanHistory(storage)[0]?.result.version).toBe(1);
+    expect(findCachedScan(legacyHash, storage)).toBeNull();
+
+    saveScanHistory(v2Result, storage);
+    expect(readScanHistory(storage)).toHaveLength(1);
+    expect(readScanHistory(storage)[0]?.result.version).toBe(2);
+    expect(findCachedScan(legacyHash, storage)?.cached).toBe(true);
+  });
 });
