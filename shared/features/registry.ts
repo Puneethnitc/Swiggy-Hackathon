@@ -25,11 +25,11 @@ export const FEATURES: FeatureDefinition[] = [
   },
   {
     id: "feature-3",
-    path: "/coming-soon",
-    label: "Coming Soon",
-    blurb: "The next Swiggy campus surface. Reserved for the final phase.",
+    path: "/nutrimate",
+    label: "NutriMate",
+    blurb: "Personal food memory and live Swiggy nutrition recommendations.",
     accent: "neutral",
-    status: "coming-soon",
+    status: "ready",
     load: () => import("@/features/feature-3/entry"),
   },
 ];
