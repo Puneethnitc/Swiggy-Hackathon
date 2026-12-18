@@ -83,7 +83,9 @@ export function getMcpConfig() {
 
 export function getSupabaseConfig() {
   return {
-    url: read("NEXT_PUBLIC_SUPABASE_URL"),
+    // Browser code keeps NEXT_PUBLIC_SUPABASE_URL. Server-side Docker uses
+    // SUPABASE_SERVER_URL to reach the host gateway when supplied.
+    url: read("SUPABASE_SERVER_URL", read("NEXT_PUBLIC_SUPABASE_URL")),
     anonKey: read("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
     serviceRoleKey: read("SUPABASE_SERVICE_ROLE_KEY"),
   };

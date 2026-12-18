@@ -4,7 +4,7 @@
 -- Money is integer paise. Timestamps are UTC (timestamptz).
 -- =============================================================================
 
-create table public.feature3_profiles (
+create table if not exists public.feature3_profiles (
   user_id uuid primary key references public.profiles (id) on delete cascade,
   age integer check (age is null or (age >= 10 and age <= 120)),
   height_cm numeric(5, 1) check (height_cm is null or (height_cm >= 80 and height_cm <= 250)),
@@ -45,7 +45,7 @@ create table public.feature3_profiles (
   updated_at timestamptz not null default now()
 );
 
-create table public.feature3_meal_logs (
+create table if not exists public.feature3_meal_logs (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   consumed_at timestamptz not null default now(),
@@ -67,10 +67,10 @@ create table public.feature3_meal_logs (
   updated_at timestamptz not null default now()
 );
 
-create index feature3_meal_logs_user_consumed_idx
+create index if not exists feature3_meal_logs_user_consumed_idx
   on public.feature3_meal_logs (user_id, consumed_at desc);
 
-create table public.feature3_meal_items (
+create table if not exists public.feature3_meal_items (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   meal_log_id uuid not null references public.feature3_meal_logs (id) on delete cascade,
@@ -90,10 +90,10 @@ create table public.feature3_meal_items (
   created_at timestamptz not null default now()
 );
 
-create index feature3_meal_items_log_idx
+create index if not exists feature3_meal_items_log_idx
   on public.feature3_meal_items (meal_log_id);
 
-create table public.feature3_threads (
+create table if not exists public.feature3_threads (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   title text not null default 'NutriMate chat',
@@ -101,10 +101,10 @@ create table public.feature3_threads (
   updated_at timestamptz not null default now()
 );
 
-create index feature3_threads_user_updated_idx
+create index if not exists feature3_threads_user_updated_idx
   on public.feature3_threads (user_id, updated_at desc);
 
-create table public.feature3_messages (
+create table if not exists public.feature3_messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   thread_id uuid not null references public.feature3_threads (id) on delete cascade,
@@ -114,10 +114,10 @@ create table public.feature3_messages (
   created_at timestamptz not null default now()
 );
 
-create index feature3_messages_thread_idx
+create index if not exists feature3_messages_thread_idx
   on public.feature3_messages (thread_id, created_at);
 
-create table public.feature3_recommendations (
+create table if not exists public.feature3_recommendations (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   message_id uuid references public.feature3_messages (id) on delete set null,
@@ -132,10 +132,10 @@ create table public.feature3_recommendations (
   fetched_at timestamptz not null default now()
 );
 
-create index feature3_recommendations_user_idx
+create index if not exists feature3_recommendations_user_idx
   on public.feature3_recommendations (user_id, fetched_at desc);
 
-create table public.feature3_external_orders (
+create table if not exists public.feature3_external_orders (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   vertical text not null check (vertical in ('food', 'instamart')),
@@ -147,7 +147,7 @@ create table public.feature3_external_orders (
   unique (user_id, vertical, external_order_id)
 );
 
-create table public.feature3_notifications (
+create table if not exists public.feature3_notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   dedupe_key text not null,
@@ -162,7 +162,7 @@ create table public.feature3_notifications (
   unique (user_id, dedupe_key)
 );
 
-create index feature3_notifications_user_created_idx
+create index if not exists feature3_notifications_user_created_idx
   on public.feature3_notifications (user_id, created_at desc);
 
 -- -----------------------------------------------------------------------------
@@ -178,48 +178,56 @@ alter table public.feature3_recommendations enable row level security;
 alter table public.feature3_external_orders enable row level security;
 alter table public.feature3_notifications enable row level security;
 
+drop policy if exists "feature3 profiles own row" on public.feature3_profiles;
 create policy "feature3 profiles own row"
   on public.feature3_profiles for all
   to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+drop policy if exists "feature3 meal logs own rows" on public.feature3_meal_logs;
 create policy "feature3 meal logs own rows"
   on public.feature3_meal_logs for all
   to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+drop policy if exists "feature3 meal items own rows" on public.feature3_meal_items;
 create policy "feature3 meal items own rows"
   on public.feature3_meal_items for all
   to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+drop policy if exists "feature3 threads own rows" on public.feature3_threads;
 create policy "feature3 threads own rows"
   on public.feature3_threads for all
   to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+drop policy if exists "feature3 messages own rows" on public.feature3_messages;
 create policy "feature3 messages own rows"
   on public.feature3_messages for all
   to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+drop policy if exists "feature3 recommendations own rows" on public.feature3_recommendations;
 create policy "feature3 recommendations own rows"
   on public.feature3_recommendations for all
   to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+drop policy if exists "feature3 external orders own rows" on public.feature3_external_orders;
 create policy "feature3 external orders own rows"
   on public.feature3_external_orders for all
   to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+drop policy if exists "feature3 notifications own rows" on public.feature3_notifications;
 create policy "feature3 notifications own rows"
   on public.feature3_notifications for all
   to authenticated
