@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:feature-3": "vitest run --config features/feature-3/vitest.config.mts",
     "test:watch": "vitest",
     "smoke": "node scripts/smoke.mjs",
     "secrets:check": "node scripts/check-client-secrets.mjs",
