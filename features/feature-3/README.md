@@ -104,21 +104,26 @@ connect/reconnect state in that situation rather than substituting mock data.
 
 ## Tests and checks
 
-Feature tests are configured locally (root `vitest.config.mts` only includes
-`tests/**`, which is frozen):
-
 ```bash
 npm run typecheck
-npm run lint
+npx eslint features/feature-3 shared/features/registry.ts tests/registry.test.ts --max-warnings=0
 npm test
+npm run test:feature-3
 npm run build
-npx vitest run --config features/feature-3/vitest.config.mts
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+  -v ON_ERROR_STOP=1 -f features/feature-3/tests/rls-write-verification.sql
 ```
 
+The RLS script creates two local demo identities inside a transaction and proves
+a second `authenticated` user cannot SELECT, INSERT, UPDATE, or DELETE another
+user's `feature3_*` rows; it rolls everything back and does not use service-role
+results as proof.
+
 Feature tests cover deterministic target calculation, nutrition/composition
-arithmetic, paise budget arithmetic, deterministic ranking, food-only
-guardrails, proactive rule deduplication/opt-in/quiet-hours/cap, profile
-validation consent rules, and the live-only runtime guard. Mobile layout is checked at 390px width via headless
+arithmetic, paise budget arithmetic, deterministic ranking, effective-diet
+filtering, food-only guardrails, proactive rule
+deduplication/opt-in/quiet-hours/cap, profile validation consent rules, and the
+live-only runtime guard. Mobile layout is checked at 390px width via headless
 Chromium (`document.documentElement.scrollWidth <= 390` and screenshot review).
 
 ## Local decisions
@@ -132,10 +137,11 @@ Chromium (`document.documentElement.scrollWidth <= 390` and screenshot review).
 | Price display | Food cards show item price, Instamart cards show in-stock variant price, and Dineout omits price. All cards state that delivery/taxes/handling/offers are not included unless a live cart returns them. None of these are presented as final payable amount. |
 | Nutrition estimates | Dish/product nutrition uses a composition reference when a name matches; otherwise the estimate is marked unavailable (or `ai_estimate` when from NIM extraction). Dineout never fabricates menu or nutrition data. |
 | Assistant orchestration | Deterministic off-topic/medical guardrails run before NIM. NIM only outputs a strict Zod-validated `AssistantPlan`. Swiggy wrappers are called only for recommendation intents with allowed services and a connected token. Off-topic/order/import plans never call MCP. |
-| Ranking | Deterministic scoring in `lib/rank.ts`: budget fit, protein gap, calorie fit, rating, ETA, diet filter, repeat-meal penalty, tie-breakers by name/id. Up to 3 primary cards per requested service when enough live options exist. |
+| Ranking and diet | Deterministic scoring in `lib/rank.ts`: budget fit, protein gap, calorie fit, rating, ETA, diet filter, repeat-meal penalty, tie-breakers by name/id. Up to 3 primary cards per requested service when enough live options exist. The saved profile diet is a hard constraint; a request can only make it more restrictive (`non_vegetarian` → `eggetarian` → `vegetarian` → `vegan`). Food `vegFilter` and the Instamart name filter use the effective diet. Live Food data cannot reliably distinguish egg dishes from meat for eggetarians, and vegan/Instamart diet compatibility is not fully verified by live fields, so obvious non-compatible names are excluded conservatively and notices state the limitation. Allergen safety is never guaranteed. |
 | Photo uploads | Photos are compressed in the browser to fit the server-action body limit (root Next config is frozen). Photos are sent to NIM for analysis and are not stored as files; only a SHA-256 fingerprint is saved when the user opts in. Low-confidence previews require explicit review confirmation before saving. |
-| Notifications | Pure rule engine in `lib/proactive.ts`; server persistence filters by opt-in, IST quiet hours (including overnight wrap), daily cap, and `unique (user_id, dedupe_key)`. In-app only; no push/email. Rules are evaluated when state loads (Today/profile/meal changes) and after assistant turns. |
+| Notifications | Pure rule engine in `lib/proactive.ts`; server persistence filters by opt-in, IST quiet hours (including overnight wrap), daily cap, and `unique (user_id, dedupe_key)`. In-app only; no push/email. Rules are evaluated when state loads (Today/profile/meal changes) and after assistant turns. Proactive **live-offer notifications are not enabled in this version**: `server/notifications.ts` does not supply a fresh live offer, and `freshLiveOffer` in `lib/proactive.ts` is future work only. |
 | Add recommended meal | Food cards with a nutrition estimate offer **Add to diary** after an explicit confirmation dialog. The server action reads the stored live recommendation row (not client-supplied nutrition) and saves a single item; logged spend uses item price only. |
 | Delete / export data | Profile has **Delete my NutriMate data** with confirmation, deleting only this feature's user-scoped rows. History exports a JSON diary download. |
 | Features out of scope | No order placement, table booking, payment collection, or order-history import; no direct browser calls to Swiggy MCP or NIM; no Feature 1/2 imports; no new dependencies. |
-| Root registry test | The pre-existing `tests/registry.test.ts` still expects the old `/coming-soon` Feature 3 stub. Per the allowed-edit contract, Feature 3 did not modify root tests; that test will need the registry wiring update on the integration branch. |
+| Root registry test | `tests/registry.test.ts` now expects `/nutrimate`, `status: "ready"`, and label `NutriMate`. It keeps the stub render assertions for Features 1 and 2, while Feature 3 is checked as a loadable client entry whose state loads after mount rather than as immediate SSR content. |
+| Error handling | Intentional `Feature3Error` messages are shown to the user. Unknown server errors are logged server-side with token/secret redaction and return a generic user-facing message; raw Supabase/internal errors are not sent to the browser. |

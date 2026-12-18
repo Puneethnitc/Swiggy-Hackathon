@@ -51,17 +51,29 @@ import {
 import { getSwiggyConnectionState } from "@/features/feature-3/server/swiggy";
 import type { Actor } from "@/features/feature-3/lib/types";
 
+function safeDiagnostic(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(
+      /("?(?:access_token|refresh_token|token|authorization|api_key)"?\s*[:=]\s*"?)([^"\s&,}]+)/gi,
+      "$1[redacted]",
+    );
+}
+
+function logUnknownError(scope: string, error: unknown): void {
+  console.error(`[feature-3] ${scope} failed: ${safeDiagnostic(error)}`);
+}
+
 function errorResult<T>(error: unknown): ActionResult<T> {
   if (error instanceof Feature3Error) {
     return { ok: false, code: error.code, error: error.message };
   }
+  logUnknownError("action", error);
   return {
     ok: false,
     code: "ERROR",
-    error:
-      error instanceof Error
-        ? error.message
-        : "Something went wrong. Please try again.",
+    error: "Something went wrong. Please try again.",
   };
 }
 
@@ -135,12 +147,13 @@ export async function loadNutriMateState(): Promise<NutriMateState> {
       thread,
     };
   } catch (error) {
+    if (error instanceof Feature3Error) {
+      return { status: "error", message: error.message };
+    }
+    logUnknownError("state load", error);
     return {
       status: "error",
-      message:
-        error instanceof Error
-          ? error.message
-          : "Could not load NutriMate.",
+      message: "Could not load NutriMate. Please refresh and try again.",
     };
   }
 }

@@ -23,6 +23,10 @@ export interface ProactiveWeekly {
   days: Array<{ date: string; mealSlots: MealSlot[] }>;
 }
 
+/**
+ * Future work only: proactive live-offer notifications are not enabled in this
+ * version. `server/notifications.ts` does not supply a fresh live offer.
+ */
 export interface FreshLiveOffer {
   externalId: string;
   vertical: "food" | "instamart" | "dineout";

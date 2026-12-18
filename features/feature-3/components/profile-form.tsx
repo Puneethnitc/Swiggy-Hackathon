@@ -454,7 +454,8 @@ export function ProfileForm({
             <span>
               Enable in-app proactive reminders (protein gap, skipped meals,
               budget, low-protein mess meals, weekly habits). No push or email is
-              sent.
+              sent. Proactive live-offer notifications are not enabled in this
+              version.
             </span>
           </label>
           <label className="flex items-start gap-2 text-sm">
