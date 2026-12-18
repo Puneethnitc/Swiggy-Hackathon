@@ -11,9 +11,11 @@ import {
 } from "@/features/feature-3/lib/nutrition";
 import type { SaveMealInput } from "@/features/feature-3/lib/schemas";
 import {
+  foodVegFilter,
   rankDineoutCandidates,
   rankFoodCandidates,
   rankInstamartCandidates,
+  resolveEffectiveDiet,
   type RankContext,
 } from "@/features/feature-3/lib/rank";
 import type {
@@ -92,11 +94,26 @@ function foodContext(
     effectiveBudgetPaise,
     proteinGapG,
     remainingCalories,
-    diet: plan.diet ?? profile?.diet ?? null,
+    diet: resolveEffectiveDiet(profile?.diet ?? null, plan.diet),
     loggedFoodNames:
       today?.meals.flatMap((meal) => meal.items.map((item) => item.name)) ?? [],
     resultLimit: plan.resultLimit,
   };
+}
+
+function dietVerificationNotice(diet: Diet | null): string | null {
+  if (diet === "eggetarian") {
+    return "Live Food data does not reliably distinguish egg dishes from other non-veg items. Obvious non-veg items were excluded; confirm ingredients with the restaurant.";
+  }
+  if (diet === "vegan") {
+    return "Live Food data cannot fully verify vegan compatibility. Obvious meat, fish, egg, dairy, and honey items were excluded by name and the live veg flag, but confirm ingredients with the restaurant.";
+  }
+  return null;
+}
+
+function instamartDietNotice(diet: Diet | null): string | null {
+  if (!diet || diet === "non_vegetarian") return null;
+  return "Instamart live results do not include a diet or vegan field. Obvious non-compatible names were excluded, but verify ingredients and packaging before buying.";
 }
 
 export async function fetchFoodRecommendations(input: {
@@ -112,8 +129,7 @@ export async function fetchFoodRecommendations(input: {
   const fetchedAt = new Date().toISOString();
   const context = foodContext(input.profile, input.today, input);
   const dishQuery = input.query.trim() || "healthy meal";
-  const vegFilter =
-    context.diet === "vegetarian" || context.diet === "vegan" ? 1 : undefined;
+  const vegFilter = foodVegFilter(context.diet);
   const dishes = await searchDishes({
     query: dishQuery,
     latitude: input.actor.campusLat,
@@ -152,14 +168,19 @@ export async function fetchFoodRecommendations(input: {
     score: entry.score,
   }));
 
-  let notice: string | undefined;
+  const notices: string[] = [];
   if (dishes.length === 0) {
-    notice =
-      "No live Food results were returned for that query. Try a broader dish or cuisine search, or relax the budget.";
+    notices.push(
+      "No live Food results were returned for that query. Try a broader dish or cuisine search, or relax the budget.",
+    );
   } else if (cards.length === 0) {
-    notice =
-      "Live Food results were returned, but none fit the current budget/diet filters. Try relaxing the budget or filters.";
+    notices.push(
+      "Live Food results were returned, but none fit the current budget/diet filters. Try relaxing the budget or filters.",
+    );
   }
+  const dietNotice = dietVerificationNotice(context.diet);
+  if (dietNotice) notices.push(dietNotice);
+  const notice = notices.length > 0 ? notices.join(" ") : undefined;
 
   return {
     vertical: "food",
@@ -232,14 +253,19 @@ export async function fetchInstamartRecommendations(input: {
     score: entry.score,
   }));
 
-  let notice: string | undefined;
+  const notices: string[] = [];
   if (products.length === 0) {
-    notice =
-      "No live Instamart products were returned for that query. Try a broader snack or grocery search, or relax the budget.";
+    notices.push(
+      "No live Instamart products were returned for that query. Try a broader snack or grocery search, or relax the budget.",
+    );
   } else if (cards.length === 0) {
-    notice =
-      "Live Instamart products were returned, but none had an in-stock variant within the current budget filters. Try relaxing the budget.";
+    notices.push(
+      "Live Instamart products were returned, but none had an in-stock variant within the current budget filters. Try relaxing the budget.",
+    );
   }
+  const dietNotice = instamartDietNotice(context.diet);
+  if (dietNotice) notices.push(dietNotice);
+  const notice = notices.length > 0 ? notices.join(" ") : undefined;
 
   return {
     vertical: "instamart",

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  foodVegFilter,
+  isDietCompatible,
   rankDineoutCandidates,
   rankFoodCandidates,
   rankInstamartCandidates,
+  resolveEffectiveDiet,
   type RankContext,
 } from "@/features/feature-3/lib/rank";
 import type {
@@ -117,6 +120,63 @@ describe("deterministic recommendation ranking", () => {
     expect(result.map((item) => item.dish.id)).not.toContain("non-veg");
   });
 
+  it("rejects explicitly non-veg dishes for eggetarians", () => {
+    expect(isDietCompatible("eggetarian", false, "Chicken biryani")).toBe(
+      false,
+    );
+    const result = rankFoodCandidates(
+      [
+        {
+          dish: dish({
+            id: "non-veg",
+            name: "Chicken biryani",
+            isVeg: false,
+          }),
+          nutrition: nutrition(),
+        },
+        {
+          dish: dish({ id: "egg", name: "Egg curry", isVeg: true }),
+          nutrition: nutrition(),
+        },
+      ],
+      context({ diet: "eggetarian" }),
+    );
+    expect(result.map((item) => item.dish.id)).toEqual(["egg"]);
+  });
+
+  it("rejects obvious dairy and egg items for vegans", () => {
+    for (const name of [
+      "Paneer bowl",
+      "Milk tea",
+      "Curd rice",
+      "Egg curry",
+      "Honey oats",
+    ]) {
+      expect(isDietCompatible("vegan", true, name)).toBe(false);
+    }
+    expect(isDietCompatible("vegan", true, "Dal bowl")).toBe(true);
+  });
+
+  it("never lets a request relax the saved profile diet", () => {
+    expect(resolveEffectiveDiet("vegetarian", "non_vegetarian")).toBe(
+      "vegetarian",
+    );
+    expect(resolveEffectiveDiet("vegan", "eggetarian")).toBe("vegan");
+    expect(resolveEffectiveDiet("eggetarian", "vegan")).toBe("vegan");
+    expect(resolveEffectiveDiet("non_vegetarian", "vegetarian")).toBe(
+      "vegetarian",
+    );
+  });
+
+  it("uses the effective diet for the Food vegFilter", () => {
+    expect(foodVegFilter("vegetarian")).toBe(1);
+    expect(foodVegFilter("vegan")).toBe(1);
+    expect(foodVegFilter("eggetarian")).toBe(1);
+    expect(foodVegFilter("non_vegetarian")).toBeUndefined();
+    expect(foodVegFilter(null)).toBeUndefined();
+    expect(foodVegFilter(resolveEffectiveDiet("vegetarian", "non_vegetarian"))).toBe(1);
+  });
+
   it("prefers higher protein when the user has a protein gap", () => {
     const result = rankFoodCandidates(
       [
@@ -198,6 +258,23 @@ describe("deterministic recommendation ranking", () => {
     expect(result.every((item) => item.variant.inStock)).toBe(true);
     expect(result.every((item) => item.variant.pricePaise <= 5000)).toBe(true);
     expect(result[0].reasons.join(" ")).toMatch(/in stock/i);
+  });
+
+  it("filters obvious non-vegan Instamart names without claiming live verification", () => {
+    const paneer = product("paneer", "Paneer cubes", [
+      instamartVariant({ spinId: "s1", skuId: "k1" }),
+    ]);
+    const dal = product("dal", "Dal packet", [
+      instamartVariant({ spinId: "s2", skuId: "k2" }),
+    ]);
+    const result = rankInstamartCandidates(
+      [
+        { product: paneer, variant: paneer.variants[0], nutrition: nutrition() },
+        { product: dal, variant: dal.variants[0], nutrition: nutrition() },
+      ],
+      context({ diet: "vegan" }),
+    );
+    expect(result.map((item) => item.product.productId)).toEqual(["dal"]);
   });
 
   it("ranks Dineout only from returned fields and states limitations", () => {

@@ -65,14 +65,127 @@ function overlapWithLogged(name: string, logged: string[]): number {
   return matches;
 }
 
+const DIET_RESTRICTIVENESS: Record<Diet, number> = {
+  non_vegetarian: 0,
+  eggetarian: 1,
+  vegetarian: 2,
+  vegan: 3,
+};
+
+const MEAT_TOKENS = new Set([
+  "anchovy",
+  "bacon",
+  "beef",
+  "chicken",
+  "crab",
+  "duck",
+  "fish",
+  "ham",
+  "keema",
+  "kheema",
+  "lamb",
+  "meat",
+  "mutton",
+  "octopus",
+  "pepperoni",
+  "pork",
+  "prawn",
+  "prawns",
+  "salami",
+  "sausage",
+  "seafood",
+  "shrimp",
+  "squid",
+  "turkey",
+]);
+
+const EGG_TOKENS = new Set([
+  "egg",
+  "eggs",
+  "mayo",
+  "mayonnaise",
+  "omelet",
+  "omelette",
+]);
+
+const DAIRY_TOKENS = new Set([
+  "butter",
+  "buttermilk",
+  "cheese",
+  "cream",
+  "curd",
+  "dahi",
+  "dairy",
+  "ghee",
+  "icecream",
+  "kheer",
+  "khoya",
+  "lassi",
+  "malai",
+  "mawa",
+  "milk",
+  "milkshake",
+  "paneer",
+  "raita",
+  "yogurt",
+  "yoghurt",
+]);
+
+const HONEY_TOKENS = new Set(["honey"]);
+
+/**
+ * Saved profile diet is a hard constraint. A request can only make it more
+ * restrictive: non_vegetarian -> eggetarian -> vegetarian -> vegan.
+ */
+export function resolveEffectiveDiet(
+  profileDiet: Diet | null,
+  requestedDiet: Diet | null,
+): Diet | null {
+  if (!profileDiet) return requestedDiet;
+  if (!requestedDiet) return profileDiet;
+  return DIET_RESTRICTIVENESS[requestedDiet] >
+    DIET_RESTRICTIVENESS[profileDiet]
+    ? requestedDiet
+    : profileDiet;
+}
+
+export function foodVegFilter(diet: Diet | null): 0 | 1 | undefined {
+  return diet && diet !== "non_vegetarian" ? 1 : undefined;
+}
+
+function hasAnyToken(nameTokens: Set<string>, excluded: Set<string>): boolean {
+  for (const token of excluded) {
+    if (nameTokens.has(token)) return true;
+  }
+  return false;
+}
+
+/**
+ * Live Swiggy data does not reliably distinguish egg from meat, and vegan
+ * compatibility is not returned at all. The live flag is authoritative when
+ * present; otherwise obvious name tokens are excluded conservatively.
+ */
 export function isDietCompatible(
   diet: Diet | null,
   isVeg: boolean | undefined,
+  name = "",
 ): boolean {
-  if (!diet) return true;
-  if (diet === "vegetarian" || diet === "vegan") {
-    // Only filter when the live response proves the item is not veg.
-    return isVeg !== false;
+  if (!diet || diet === "non_vegetarian") return true;
+  if (isVeg === false) return false;
+
+  const nameTokens = new Set(tokens(name));
+  if (hasAnyToken(nameTokens, MEAT_TOKENS)) return false;
+  if (diet === "vegetarian" && hasAnyToken(nameTokens, EGG_TOKENS)) {
+    return false;
+  }
+  if (diet === "vegan") {
+    if (
+      hasAnyToken(nameTokens, EGG_TOKENS) ||
+      hasAnyToken(nameTokens, DAIRY_TOKENS) ||
+      hasAnyToken(nameTokens, HONEY_TOKENS)
+    ) {
+      return false;
+    }
   }
   return true;
 }
@@ -128,7 +241,7 @@ export function rankFoodCandidates(
   const foodNames = context.loggedFoodNames.map((name) => name.toLowerCase());
   const filtered = candidates.filter(({ dish }) => {
     if (!dish.id || !dish.name.trim()) return false;
-    if (!isDietCompatible(context.diet, dish.isVeg)) return false;
+    if (!isDietCompatible(context.diet, dish.isVeg, dish.name)) return false;
     if (!fitsBudget(dish.pricePaise, context.effectiveBudgetPaise)) {
       return false;
     }
@@ -204,6 +317,7 @@ export function rankInstamartCandidates(
   const foodNames = context.loggedFoodNames.map((name) => name.toLowerCase());
   const filtered = candidates.filter(({ product, variant }) => {
     if (!product.productId || !product.name.trim()) return false;
+    if (!isDietCompatible(context.diet, undefined, product.name)) return false;
     if (!variant.spinId || !variant.skuId) return false;
     if (!variant.inStock) return false;
     if (variant.pricePaise <= 0) return false;
