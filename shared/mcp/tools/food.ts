@@ -167,13 +167,53 @@ export async function getRestaurantMenu(input: {
   );
 }
 
+/**
+ * Create a saved delivery address for the authenticated Swiggy user. Used when
+ * the account has no saved address yet (get_addresses returns total 0 and
+ * resolutionSource "no_saved_address"): the Swiggy docs require the full
+ * address plus the account holder name/phone, and return the new addressId.
+ */
+export async function createAddress(input: {
+  fullAddress: string;
+  addressLine: string;
+  addressLine2: string;
+  city: string;
+  postalCode: string;
+  addressCategory:
+    | "HOME"
+    | "WORK"
+    | "OFFICE"
+    | "FRIENDS_AND_FAMILY"
+    | "OTHER";
+  addressTag?: string;
+  userName: string;
+  userPhone: string;
+}): Promise<string> {
+  return runMcpTool(
+    FOOD,
+    "create_address",
+    {
+      fullAddress: input.fullAddress,
+      addressLine: input.addressLine,
+      addressLine2: input.addressLine2,
+      city: input.city,
+      postalCode: input.postalCode,
+      addressCategory: input.addressCategory,
+      ...(input.addressTag ? { addressTag: input.addressTag } : {}),
+      userName: input.userName,
+      userPhone: input.userPhone,
+    },
+    (raw) => asString(unwrapData(raw).addressId),
+  );
+}
+
 export async function getAddresses(): Promise<Address[]> {
   return runMcpTool(
     FOOD,
     "get_addresses",
     {},
-    (raw) =>
-      asArray(unwrapData(raw).addresses).map((value) => {
+    (raw) => {
+      return asArray(unwrapData(raw).addresses).map((value) => {
         const address = asRecord(value);
         return {
           id: asString(address.id),
@@ -183,7 +223,8 @@ export async function getAddresses(): Promise<Address[]> {
             "Saved address",
           addressLine: asString(address.addressLine),
         };
-      }),
+      });
+    },
     { retry: true },
   );
 }

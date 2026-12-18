@@ -97,6 +97,9 @@ export interface McpConnectionStatus {
 
 export interface CommerceContext {
   address: AddressOption | null;
+  /** "empty" = Swiggy has no saved address (ask for one); "error" = the
+   *  address lookup itself failed (rate limit, timeout) — not the same thing. */
+  addressState: "ok" | "empty" | "error";
   mcp: McpConnectionStatus;
 }
 

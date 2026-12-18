@@ -37,6 +37,10 @@ const MAX_DISHES = 20;
  * so sequential calls (including tests) each issue a fresh call.
  */
 const inFlight = new Map<string, Promise<unknown>>();
+const liveCache = new Map<string, { value: unknown; at: number }>();
+
+const ADDRESS_CACHE_TTL_MS = 5 * 60 * 1000;
+const CATALOG_CACHE_TTL_MS = 2 * 60 * 1000;
 
 function dedupe<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const existing = inFlight.get(key);
@@ -46,6 +50,32 @@ function dedupe<T>(key: string, fn: () => Promise<T>): Promise<T> {
   });
   inFlight.set(key, promise);
   return promise;
+}
+
+/**
+ * Caches real Swiggy responses for a short TTL and falls back to the last
+ * real response if Swiggy returns 429 (RATE_LIMITED). Never fabricates data:
+ * if no real response has been cached yet, the 429 error still surfaces.
+ */
+async function cachedLive<T>(
+  key: string,
+  ttlMs: number,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const entry = liveCache.get(key);
+  if (entry && Date.now() - entry.at < ttlMs) {
+    return entry.value as T;
+  }
+  try {
+    const value = await dedupe(key, fn);
+    liveCache.set(key, { value, at: Date.now() });
+    return value;
+  } catch (error) {
+    if (error instanceof McpError && error.code === "RATE_LIMITED" && entry) {
+      return entry.value as T;
+    }
+    throw error;
+  }
 }
 
 export function toMcpMessage(error: unknown): string {
@@ -73,8 +103,10 @@ export async function listStores(
   try {
     const addressId = options.addressId ?? (await resolveAddressId());
     const query = options.query?.trim() || DEFAULT_FOOD_QUERY;
-    const result = await dedupe(`searchRestaurants:${addressId}:${query}`, () =>
-      searchRestaurants({ query, addressId }),
+    const result = await cachedLive(
+      `searchRestaurants:${addressId}:${query}`,
+      CATALOG_CACHE_TTL_MS,
+      () => searchRestaurants({ query, addressId }),
     );
     const stores = result.restaurants
       .filter((restaurant) => restaurant.id !== "")
@@ -93,15 +125,13 @@ export async function listStores(
       }))
       .slice(0, MAX_STORES);
     if (stores.length > 0) return stores;
-  } catch {
-    if (getMcpConfig().mode !== "live") {
-      return DEMO_FOOD_STORES;
-    }
-    // In live mode, if we can't reach Swiggy (no token, rate-limited, etc.),
-    // return empty instead of throwing so the UI can show "Connect Swiggy."
-    return [];
+  } catch (error) {
+    if (getMcpConfig().mode === "live") throw error;
   }
-  return [];
+  if (getMcpConfig().mode === "live") {
+    throw new Error("Swiggy returned no campus restaurants right now.");
+  }
+  return DEMO_FOOD_STORES;
 }
 
 export async function loadCatalog(input: {
@@ -113,10 +143,15 @@ export async function loadCatalog(input: {
   const addressId = input.addressId ?? (await resolveAddressId());
 
   if (input.vertical === "food") {
-    const menu = await getRestaurantMenu({
-      restaurantId: input.storeId,
-      addressId,
-    });
+    const menu = await cachedLive(
+      `getRestaurantMenu:${addressId ?? ""}:${input.storeId}`,
+      CATALOG_CACHE_TTL_MS,
+      () =>
+        getRestaurantMenu({
+          restaurantId: input.storeId,
+          addressId,
+        }),
+    );
     if (menu.restaurant.id !== input.storeId) {
       throw new Error("Unknown restaurant. Pick a store from the list.");
     }
@@ -177,7 +212,11 @@ export async function loadCatalog(input: {
 }
 
 export async function listSavedAddresses(): Promise<AddressOption[]> {
-  const addresses = await dedupe("getAddresses", () => getAddresses());
+  const addresses = await cachedLive(
+    "getAddresses",
+    ADDRESS_CACHE_TTL_MS,
+    () => getAddresses(),
+  );
   return addresses
     .filter((address) => address.id !== "")
     .map((address) => ({
@@ -201,10 +240,15 @@ export async function searchCampusDishes(
 ): Promise<DishHit[]> {
   const resolvedAddressId =
     addressId ?? (await resolveAddressId());
-  const dishes = await searchDishes({
-    query,
-    addressId: resolvedAddressId,
-  });
+  const dishes = await cachedLive(
+    `searchDishes:${resolvedAddressId ?? ""}:${query.trim()}`,
+    CATALOG_CACHE_TTL_MS,
+    () =>
+      searchDishes({
+        query,
+        addressId: resolvedAddressId,
+      }),
+  );
   return dishes
     .filter((dish) => dish.id !== "" && dish.restaurantId !== "")
     .slice(0, MAX_DISHES)
@@ -221,7 +265,11 @@ export async function searchCampusDishes(
 
 export async function resolveAddressId(): Promise<string | undefined> {
   try {
-    const addresses = await dedupe("getAddresses", () => getAddresses());
+    const addresses = await cachedLive(
+      "getAddresses",
+      ADDRESS_CACHE_TTL_MS,
+      () => getAddresses(),
+    );
     const id = addresses[0]?.id;
     return id ?? undefined;
   } catch {

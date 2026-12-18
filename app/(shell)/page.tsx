@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CAMPUS_PASS_LABEL, DEMO_CAMPUS } from "@/shared/config/demo";
 import { clientEnv, getDemoModes } from "@/shared/config/env";
 import { getCampusProfile } from "@/shared/auth/profile";
-import { readStoredTokens } from "@/shared/mcp/oauth";
+import { getAddresses } from "@/shared/mcp/tools/food";
 import { FEATURES } from "@/shared/features/registry";
 import { CampusPassCard } from "@/shared/ui/campus-pass";
 import { Avatar } from "@/shared/ui/primitives/avatar";
@@ -11,12 +11,20 @@ import { LocationHeader } from "@/app/(shell)/components/location-header";
 import { OnboardingSteps } from "@/app/(shell)/components/onboarding-steps";
 import { SwiggyRestaurantCard } from "@/app/(shell)/components/swiggy-restaurant-card";
 
-async function isSwiggyConnected(): Promise<boolean> {
+/**
+ * The delivery address shown in the header comes from the Swiggy MCP
+ * (`get_addresses`) — the user's real saved address, never a hardcoded one.
+ * Until Swiggy is connected we stay neutral: connecting is asked for later,
+ * at the moment it is genuinely needed (starting an order).
+ */
+async function swiggyDeliveryAddress(): Promise<string> {
   try {
-    const tokens = await readStoredTokens();
-    return getDemoModes().swiggy === "live" && !!tokens;
+    const addresses = await getAddresses();
+    const primary = addresses.find((address) => address.id !== "");
+    if (primary) return `${primary.label}, ${primary.addressLine}`;
+    return "Add a delivery address when you start an order";
   } catch {
-    return false;
+    return "Add a delivery address when you start an order";
   }
 }
 
@@ -80,11 +88,11 @@ export default async function DashboardPage({
     );
   }
 
-  const swiggyConnected = await isSwiggyConnected();
+  const deliveryAddress = await swiggyDeliveryAddress();
 
   return (
     <div className="space-y-0">
-      <LocationHeader location={DEMO_CAMPUS.address} />
+      <LocationHeader location={deliveryAddress} />
 
       <section className="px-4 py-4 space-y-4">
         <span className="inline-flex rounded-pill border border-border bg-surface-raised px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
@@ -100,7 +108,7 @@ export default async function DashboardPage({
       </section>
 
       <div className="px-4 py-4">
-        <OnboardingSteps active={swiggyConnected ? 3 : 2} />
+        <OnboardingSteps active={2} />
       </div>
 
       <Card className="mx-4 px-4 py-4">
@@ -119,43 +127,30 @@ export default async function DashboardPage({
         </div>
       </Card>
 
-      {/* Step 3 of onboarding: Swiggy connect (one-time, host only). */}
       <Card className="mx-4 mt-3 px-4 py-4">
-        {swiggyConnected ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold">Swiggy connected</p>
-              <p className="mt-1 text-sm text-muted">
-                Live restaurants and menus load from your Swiggy account, using
-                your saved delivery address.
-              </p>
-            </div>
-            <Link
-              href="/group-orders/new"
-              className="inline-flex min-h-10 items-center rounded-pill bg-primary px-4 text-sm font-semibold text-white"
-            >
-              Start a group order
-            </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold">Connect Swiggy</p>
+            <p className="mt-1 text-sm text-muted">
+              Link your Swiggy account to browse nearby restaurants, dishes, and
+              start group orders.
+            </p>
           </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold">
-                Last step: connect Swiggy
-              </p>
-              <p className="mt-1 text-sm text-muted">
-                One-time phone + OTP in Swiggy. We then pull your saved delivery
-                address and live campus restaurants — no need to connect again.
-              </p>
-            </div>
-            <Link
-              href="/api/auth/swiggy/connect"
+          <div className="flex flex-wrap gap-2">
+            <a
+              href="/api/auth/swiggy/connect?next=/group-orders/new"
               className="inline-flex min-h-10 items-center rounded-pill bg-primary px-4 text-sm font-semibold text-white"
             >
               Connect Swiggy
+            </a>
+            <Link
+              href="/group-orders/new"
+              className="inline-flex min-h-10 items-center rounded-pill border border-border bg-surface-raised px-4 text-sm font-semibold text-ink"
+            >
+              Start group order
             </Link>
           </div>
-        )}
+        </div>
       </Card>
 
       <section className="px-4 py-4 space-y-4" aria-labelledby="features-heading">

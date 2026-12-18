@@ -35,68 +35,58 @@ export function RestaurantCard({
         }
       }}
       className={`
-        group block cursor-pointer transition-all duration-150
-        rounded-xl border p-1
+        group block cursor-pointer transition-transform duration-150
+        rounded-2xl
         ${selected
-          ? "border-orange-500 bg-orange-50/50"
-          : "border-border hover:border-border hover:shadow-sm"}
+          ? "ring-2 ring-orange-500 ring-offset-2"
+          : "hover:scale-[0.98]"}
       `}
     >
-      <div className="relative h-32 w-full overflow-hidden rounded-lg bg-surface-raised">
+      <div className="relative h-40 w-full overflow-hidden rounded-2xl bg-surface-raised">
         {store.imageUrl ? (
           <Image
             src={store.imageUrl}
-            alt=""
+            alt={store.name}
             fill
             className="object-cover group-hover:scale-105 transition-transform duration-200"
-            sizes="(max-width: 640px) 100vw, 33vw"
+            sizes="(max-width: 640px) 100vw, 25vw"
             priority
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-surface-raised">
-            <span className="text-[10px] text-muted">No image</span>
+            <span className="text-xs text-muted">No image</span>
           </div>
         )}
-        {/* Offer badge - Swiggy green */}
-        {store.offer && (
-          <span className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 rounded-md bg-mint px-2 py-0.5 text-[9px] font-bold text-white shadow-sm">
-            <span className="w-1 h-1 rounded-full bg-white" />
-            {store.offer}
-          </span>
-        )}
-        {/* ETA badge */}
-        {store.etaMinutes !== undefined && (
-          <span className="absolute bottom-2 left-2 z-20 inline-flex items-center gap-1 rounded-md bg-black/[60] px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-            <span className="w-1 h-1 rounded-full bg-white" />
-            {store.etaMinutes} min
-          </span>
-        )}
-        {/* Store name overlay */}
-        <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/80 to-transparent z-10">
-          <span className="text-sm font-bold text-white shadow-sm truncate">
-            {store.name}
-          </span>
-        </div>
+        {store.offer ? (
+          <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex items-end px-3 pb-2">
+            <span className="text-sm font-extrabold uppercase tracking-tight text-white drop-shadow-sm truncate">
+              {store.offer}
+            </span>
+          </div>
+        ) : null}
       </div>
 
-      <div className="mt-2 flex flex-col gap-1">
-        <div className="flex items-baseline gap-1">
-          <span className="text-[10px] font-bold text-muted">
-            {ratingText}
+      <div className="mt-2.5 px-0.5 flex flex-col gap-0.5">
+        <h3 className="text-[15px] font-bold text-ink truncate leading-snug">
+          {store.name}
+        </h3>
+        <div className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+          <span className="inline-flex size-4 items-center justify-center rounded-full bg-emerald-600 text-[10px] text-white">
+            ★
           </span>
-          <span className="text-[10px] text-muted">
-            · {costText} for two
-          </span>
+          <span>{ratingText}</span>
+          {store.etaMinutes !== undefined && (
+            <>
+              <span className="text-muted">·</span>
+              <span>{store.etaMinutes} mins</span>
+            </>
+          )}
         </div>
         {cuisines ? (
-          <p className="mt-0.5 text-[10px] text-muted truncate">
-            {cuisines}
-          </p>
+          <p className="text-xs text-muted truncate">{cuisines}</p>
         ) : null}
-        {store.areaName && store.distanceKm !== undefined ? (
-          <p className="mt-0.5 text-[10px] text-muted truncate">
-            {store.areaName} · {store.distanceKm.toFixed(1)} km
-          </p>
+        {store.areaName ? (
+          <p className="text-xs text-muted truncate">{store.areaName}</p>
         ) : null}
       </div>
     </article>

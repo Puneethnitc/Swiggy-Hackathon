@@ -14,13 +14,12 @@ const STEPS = [
   {
     key: "swiggy",
     label: "Connect Swiggy",
-    hint: "One-time phone + OTP",
+    hint: "Link your Swiggy account",
   },
 ] as const;
 
 /**
- * Three-step onboarding track. `active` is the 1-based step the user is on;
- * earlier steps render as done.
+ * Onboarding track: sign in/sign up, campus connect, then Swiggy OAuth.
  */
 export function OnboardingSteps({ active }: { active: number }) {
   return (

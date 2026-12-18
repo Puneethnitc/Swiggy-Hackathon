@@ -65,6 +65,14 @@ export async function runMcpTool<T>(
     });
     return map(raw);
   } catch (error) {
+    // One concise failure log: gateway throttles (429) are otherwise invisible
+    // and the UI can only show a generic error.
+    console.warn(
+      `[swiggy-mcp] ${server}.${tool} failed:`,
+      error instanceof Error
+        ? `${(error as McpError).code ?? "ERROR"}: ${error.message}`
+        : String(error),
+    );
     const retryable =
       error instanceof McpError &&
       (error.code === "UNAVAILABLE" ||

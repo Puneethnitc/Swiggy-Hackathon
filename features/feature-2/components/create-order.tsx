@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEMO_CAMPUS } from "@/shared/config/demo";
 import { rupeesToPaise } from "@/shared/lib/money";
 import { Button, buttonStyles } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
 import { FeatureHeader } from "@/features/feature-2/components/feature-header";
+import { AddressForm } from "@/features/feature-2/components/address-form";
 import { LiveBadge } from "@/features/feature-2/components/live-badge";
 import { useLiveSync } from "@/features/feature-2/hooks/use-live-sync";
 import { TIMER_OPTIONS } from "@/features/feature-2/lib/fixtures";
@@ -34,10 +34,15 @@ export function CreateOrder({
     undefined,
   );
   const [mcp, setMcp] = useState<McpConnectionStatus | null>(null);
+  const [addressState, setAddressState] = useState<
+    "ok" | "empty" | "error" | undefined
+  >(undefined);
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [storesLoading, setStoresLoading] = useState(true);
   const [storeId, setStoreId] = useState("");
-  const [location, setLocation] = useState<string>(DEMO_CAMPUS.address);
+  // Seeded from the Swiggy MCP address once the commerce context loads — never
+  // from a hardcoded campus address.
+  const [location, setLocation] = useState<string>("");
   const [timerMinutes, setTimerMinutes] = useState<number>(20);
   const [feeRupees, setFeeRupees] = useState("25");
   const [submitting, setSubmitting] = useState(false);
@@ -61,6 +66,7 @@ export function CreateOrder({
     if (result.ok) {
       const primary = result.data.address;
       setAddress(primary);
+      setAddressState(result.data.addressState);
       setMcp(result.data.mcp);
       if (primary) {
         setLocation(`${primary.label}, ${primary.addressLine}`);
@@ -172,20 +178,20 @@ export function CreateOrder({
   async function handleRetry() {
     setError(null);
     setStoresLoading(true);
-    if (address) {
-      const result = await listStoresAction("food", {
-        addressId: address.id,
-      });
-      setStoresLoading(false);
-      if (!result.ok) {
-        setError(result.error);
-        setStores([]);
-        return;
-      }
-      setStores(result.data);
-      if (result.data.length > 0 && !storeId) {
-        setStoreId(result.data[0].id);
-      }
+    // Pass the address id when we have one; otherwise the server resolves the
+    // saved address itself (resolveAddressId), so Retry works either way.
+    const result = await listStoresAction("food", {
+      addressId: address?.id,
+    });
+    setStoresLoading(false);
+    if (!result.ok) {
+      setError(result.error);
+      setStores([]);
+      return;
+    }
+    setStores(result.data);
+    if (result.data.length > 0 && !storeId) {
+      setStoreId(result.data[0].id);
     }
   }
 
@@ -215,6 +221,14 @@ export function CreateOrder({
                 />
                 Swiggy MCP · live{mcp.connected ? " · connected" : " · connect"}
               </span>
+            ) : null}
+            {mcp?.mode === "live" && !mcp.connected ? (
+              <Link
+                href="/api/auth/swiggy/connect"
+                className="inline-flex min-h-9 items-center rounded-pill bg-primary px-4 text-sm font-semibold text-white"
+              >
+                Connect Swiggy
+              </Link>
             ) : null}
             <LiveBadge mode={live.mode} onRetry={live.retry} />
           </>
@@ -268,7 +282,7 @@ export function CreateOrder({
         </div>
       ) : null}
 
-      {error && mcp?.mode !== "live" ? (
+      {error && !(mcp?.mode === "live" && mcp.connected !== true) ? (
         <div className="rounded-xl border border-border/30 bg-surface-raised p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -285,6 +299,15 @@ export function CreateOrder({
             </div>
           </div>
         </div>
+      ) : null}
+
+      {/* Connected and Swiggy genuinely has no saved address: ask for it here,
+          where it is needed, and save it to the Swiggy account via MCP. */}
+      {!commerceLoading && addressState === "empty" && mcp?.connected ? (
+        <AddressForm
+          defaultName={actor.displayName}
+          onCreated={() => void loadCommerceContext()}
+        />
       ) : null}
 
       <Card className="space-y-4">
@@ -346,7 +369,10 @@ export function CreateOrder({
             )}
           </div>
         ) : (
-          <div role="radiogroup" className="grid gap-2">
+          <div
+            role="radiogroup"
+            className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+          >
             {stores.map((store) => (
               <RestaurantCard
                 key={store.id}
@@ -367,10 +393,15 @@ export function CreateOrder({
             onChange={(event) => setLocation(event.target.value)}
             rows={2}
             required
+            placeholder={
+              commerceLoading
+                ? "Loading your Swiggy address…"
+                : "Connect Swiggy to load your saved address"
+            }
             className="w-full rounded-xl border border-border bg-surface-raised px-3 py-2 text-sm"
           />
           <span className="mt-1 block text-xs text-muted">
-            Use the common campus address so everyone can collect together.
+            Auto-filled from your Swiggy address — members collect there.
           </span>
         </label>
 

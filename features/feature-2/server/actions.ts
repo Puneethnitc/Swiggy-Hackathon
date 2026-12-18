@@ -30,6 +30,7 @@ import {
   searchCampusDishes,
   toMcpMessage,
 } from "@/features/feature-2/server/catalog";
+import { createAddress } from "@/shared/mcp/tools/food";
 import { readStoredTokens } from "@/shared/mcp/oauth";
 import { ensureActorSession, resolveActor } from "@/features/feature-2/server/session";
 import {
@@ -81,6 +82,22 @@ const storeSearchSchema = z.object({
 const dishSearchSchema = z.object({
   query: z.string().trim().min(2).max(60),
   addressId: idSchema.optional(),
+});
+
+const createAddressSchema = z.object({
+  fullAddress: z.string().trim().min(10).max(300),
+  city: z.string().trim().min(2).max(80),
+  postalCode: z.string().trim().regex(/^[1-9][0-9]{5}$/),
+  addressCategory: z.enum([
+    "HOME",
+    "WORK",
+    "OFFICE",
+    "FRIENDS_AND_FAMILY",
+    "OTHER",
+  ]),
+  addressTag: z.string().trim().max(40).optional(),
+  userName: z.string().trim().min(2).max(80),
+  userPhone: z.string().trim().regex(/^[6-9][0-9]{9}$/),
 });
 
 const qtySchema = z.object({
@@ -135,14 +152,18 @@ export async function getCommerceContextAction(): Promise<
   return withActor(async () => {
     const tokens = await readStoredTokens();
     let address: AddressOption | null = null;
+    let addressState: "ok" | "empty" | "error" = "ok";
     try {
       address = await primarySavedAddress();
+      addressState = address ? "ok" : "empty";
     } catch {
       // Address lookup may fail if Swiggy is rate-limiting; that's OK,
       // we still want to show the MCP connection status.
+      addressState = "error";
     }
     return {
       address,
+      addressState,
       mcp: {
         mode: getDemoModes().swiggy,
         connected: getDemoModes().swiggy === "live" && !!tokens,
@@ -160,6 +181,42 @@ export async function getMcpConnectionStatusAction(): Promise<
       mode: getDemoModes().swiggy,
       connected: getDemoModes().swiggy === "live" && !!tokens,
     };
+  });
+}
+
+/**
+ * Create a saved delivery address on the connected Swiggy account. Needed when
+ * the account has none yet (get_addresses returns total 0 /
+ * resolutionSource "no_saved_address"): Swiggy's create_address tool takes
+ * the parsed address pieces plus the account holder name + phone.
+ */
+export async function createAddressAction(
+  input: unknown,
+): Promise<ActionResult<{ addressId: string }>> {
+  const parsed = createAddressSchema.safeParse(input);
+  if (!parsed.success) return validationError(parsed.error);
+
+  return withActor(async () => {
+    const tokens = await readStoredTokens();
+    if (getDemoModes().swiggy === "live" && !tokens) {
+      throw new FeatureError(
+        "AUTH_REQUIRED",
+        "Connect Swiggy before adding a delivery address.",
+      );
+    }
+    // The Swiggy docs make the client parse the full address: the first line
+    // is the street/building, the remainder is apartment/floor detail.
+    const parts = parsed.data.fullAddress
+      .split(/,\s*|\n/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const [addressLine = parsed.data.fullAddress, ...rest] = parts;
+    const addressId = await createAddress({
+      ...parsed.data,
+      addressLine,
+      addressLine2: rest.join(", "),
+    });
+    return { addressId };
   });
 }
 
