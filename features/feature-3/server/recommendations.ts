@@ -36,6 +36,7 @@ import {
 } from "@/features/feature-3/server/db";
 import { saveMealLog } from "@/features/feature-3/server/diary";
 import { Feature3Error } from "@/features/feature-3/server/errors";
+import { resolveSwiggyAddressId } from "@/features/feature-3/server/swiggy";
 
 export interface ServiceSearchResult {
   vertical: Vertical;
@@ -130,10 +131,10 @@ export async function fetchFoodRecommendations(input: {
   const context = foodContext(input.profile, input.today, input);
   const dishQuery = input.query.trim() || "healthy meal";
   const vegFilter = foodVegFilter(context.diet);
+  const addressId = await resolveSwiggyAddressId();
   const dishes = await searchDishes({
     query: dishQuery,
-    latitude: input.actor.campusLat,
-    longitude: input.actor.campusLng,
+    addressId,
     ...(vegFilter !== undefined ? { vegFilter: vegFilter as 0 | 1 } : {}),
   });
 
@@ -213,10 +214,10 @@ export async function fetchInstamartRecommendations(input: {
   const fetchedAt = new Date().toISOString();
   const context = foodContext(input.profile, input.today, input);
   const query = input.query.trim() || "healthy snacks";
+  const addressId = await resolveSwiggyAddressId();
   const products = await searchProducts({
     query,
-    latitude: input.actor.campusLat,
-    longitude: input.actor.campusLng,
+    addressId,
   });
 
   const candidates: Array<{
@@ -421,6 +422,7 @@ export async function addFoodRecommendationToDiary(input: {
 }
 
 export function describeMcpFailure(error: unknown): string {
+  if (error instanceof Feature3Error) return error.message;
   if (error instanceof McpError) {
     switch (error.code) {
       case "AUTH_REQUIRED":
