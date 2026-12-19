@@ -51,7 +51,7 @@ export function getNimConfig() {
       "NVIDIA_NIM_VISION_MODEL",
       "nvidia/nemotron-3.5-super-vl-120b-a12b",
     ),
-    textModel: read("NVIDIA_NIM_TEXT_MODEL", "z-ai/glm-5.3-flash"),
+    textModel: read("NVIDIA_NIM_TEXT_MODEL", "qwen/qwen4-35b-a3b"),
     maxRpm: readInt("NVIDIA_NIM_MAX_RPM", 30),
     timeoutMs: readInt("NVIDIA_NIM_TIMEOUT_MS", 45_000),
     maxRetries: readInt("NVIDIA_NIM_MAX_RETRIES", 3),
