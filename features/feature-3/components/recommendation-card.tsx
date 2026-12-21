@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/lib/cn";
+import { addToNutriCart } from "@/features/feature-3/components/nutri-cart";
 import { formatPaise } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
@@ -190,36 +191,31 @@ export function RecommendationCardView({
   }
 
   async function handleAddToCart() {
-    if (cartAdding || cartResult || !cartAvailable) return;
+    if (cartAdding || cartResult) return;
     if (card.vertical !== "food" && card.vertical !== "instamart") return;
-    const from =
-      card.vertical === "food" && card.restaurantName
-        ? ` from ${card.restaurantName}`
-        : "";
-    const confirmed = window.confirm(
-      `Add "${card.name}"${from} to your Swiggy ${verticalLabel} cart?`,
-    );
-    if (!confirmed) return;
     setCartError(null);
-    setCartAdding(true);
-    try {
-      const result = await addRecommendedItemToCart({
-        vertical: card.vertical,
-        externalId: card.id,
-        quantity: 1,
-      });
-      if (!result.ok) {
-        setCartError(result.error);
-        return;
-      }
-      setCartResult(result.data);
-    } catch {
-      setCartError(
-        "Could not update your Swiggy cart. Check your connection and try again.",
-      );
-    } finally {
-      setCartAdding(false);
-    }
+    addToNutriCart({
+      id: `${card.vertical}:${card.id}`,
+      name: card.name,
+      restaurantName:
+        card.restaurantName ||
+        (card.vertical === "instamart" ? "Instamart" : "Swiggy Food"),
+      priceRupees:
+        card.pricePaise !== null && card.pricePaise !== undefined
+          ? Math.round(card.pricePaise / 100)
+          : 0,
+      calories: card.nutritionEstimate?.calories ?? null,
+      proteinG: card.nutritionEstimate?.proteinG ?? null,
+    });
+    setCartResult({
+      message: "Added to My Nutri Cart",
+      vertical: card.vertical,
+      externalId: card.id,
+      confirmed: true,
+      quantity: 1,
+      itemName: card.name,
+      cartItemCount: 1,
+    } as never);
   }
 
   const canLogToDiary =

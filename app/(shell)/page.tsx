@@ -7,6 +7,7 @@ import type { Restaurant } from "@/shared/mcp/tools/types";
 import { CampusPassCard } from "@/shared/ui/campus-pass";
 import { CampusStudents } from "@/shared/ui/campus-students";
 import { NutriBot } from "@/shared/ui/nutri-bot";
+import { NutriCartPanel } from "@/features/feature-3/components/nutri-cart";
 
 type DeliveryStatus =
   | { connected: true; id: string; label: string; address: string }
@@ -445,6 +446,8 @@ export default async function DashboardPage({
           />
         </Suspense>
       ) : null}
+
+      <NutriCartPanel />
     </div>
   );
 }

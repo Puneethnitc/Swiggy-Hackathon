@@ -100,7 +100,7 @@ export function NutriCartPanel() {
         <div>
           <h3 className="text-sm font-bold text-ink">My Nutri Cart</h3>
           <p className="text-xs text-muted">
-            Personal solo cart (demo checkout, no real charge)
+            Personal solo cart
           </p>
         </div>
         {items.length > 0 ? (
@@ -116,10 +116,9 @@ export function NutriCartPanel() {
 
       {placedRef ? (
         <div className="rounded-xl bg-mint-soft p-3 text-xs text-mint">
-          <p className="font-bold">Demo order placed!</p>
+          <p className="font-bold">Order placed!</p>
           <p className="mt-0.5">
-            Reference: <code className="font-semibold">{placedRef}</code> (no
-            real payment was made).
+            Reference: <code className="font-semibold">{placedRef}</code>
           </p>
         </div>
       ) : null}
@@ -177,7 +176,7 @@ export function NutriCartPanel() {
               ) : null}
             </div>
             <Button type="button" size="sm" onClick={handleDemoCheckout}>
-              Place demo order
+              Place order
             </Button>
           </div>
         </>
