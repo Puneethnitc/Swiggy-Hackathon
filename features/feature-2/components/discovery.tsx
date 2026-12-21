@@ -153,6 +153,11 @@ export function Discovery({ actor }: { actor: Actor }) {
     [visible],
   );
 
+  const createHref =
+    vertical === "instamart"
+      ? "/group-orders/new?vertical=instamart"
+      : "/group-orders/new";
+
   return (
     <div className="space-y-6">
       {/* Header row */}
@@ -171,15 +176,21 @@ export function Discovery({ actor }: { actor: Actor }) {
         </div>
 
         <Link
-          href="/group-orders/new"
+          href={createHref}
           className={buttonStyles("primary", "md")}
         >
-          + Start a group order
+          {vertical === "instamart"
+            ? "+ Start Instamart group order"
+            : "+ Start a group order"}
         </Link>
       </header>
 
       {/* Interactive Campus Radar Scanner */}
-      <OrderRadar entries={visible} campusName={actor.campusName} />
+      <OrderRadar
+        entries={visible}
+        campusName={actor.campusName}
+        createHref={createHref}
+      />
 
       {/* Filters & quick stats */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -265,8 +276,10 @@ export function Discovery({ actor }: { actor: Actor }) {
           title="No active orders on this campus yet"
           description="Start the first one — it will light up on the radar above so nearby students can join without a link."
           action={
-            <Link href="/group-orders/new" className={buttonStyles("primary", "md")}>
-              Create the first order
+            <Link href={createHref} className={buttonStyles("primary", "md")}>
+              {vertical === "instamart"
+                ? "Create the first Instamart order"
+                : "Create the first order"}
             </Link>
           }
         />

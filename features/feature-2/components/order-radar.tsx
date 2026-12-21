@@ -37,9 +37,11 @@ function pinPosition(
 export function OrderRadar({
   entries,
   campusName,
+  createHref = "/group-orders/new",
 }: {
   entries: DiscoveryEntry[];
   campusName: string;
+  createHref?: string;
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -248,7 +250,7 @@ export function OrderRadar({
                 for classmates on {campusName}.
               </p>
               <Link
-                href="/group-orders/new"
+                href={createHref}
                 className={cn(buttonStyles("primary", "sm"), "mt-3")}
               >
                 Start a group order

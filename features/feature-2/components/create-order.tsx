@@ -10,12 +10,15 @@ import { LiveBadge } from "@/features/feature-2/components/live-badge";
 import { useLiveSync } from "@/features/feature-2/hooks/use-live-sync";
 import { TIMER_OPTIONS } from "@/features/feature-2/lib/fixtures";
 import { formatDeliveryWithGroupName } from "@/features/feature-2/lib/group-label";
+import { parseHandoff } from "@/features/feature-2/lib/handoff";
+import { cn } from "@/shared/lib/cn";
 import { RestaurantCard } from "@/features/feature-2/components/RestaurantCard";
 import type {
   Actor,
   AddressOption,
   McpConnectionStatus,
   StoreOption,
+  Vertical,
 } from "@/features/feature-2/lib/types";
 import {
   createOrderAction,
@@ -37,6 +40,8 @@ export function CreateOrder({
   const [addressState, setAddressState] = useState<
     "ok" | "empty" | "error" | undefined
   >(undefined);
+  const [vertical, setVertical] = useState<Vertical>("food");
+  const [verticalReady, setVerticalReady] = useState(false);
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [storesLoading, setStoresLoading] = useState(true);
   const [storeId, setStoreId] = useState("");
@@ -89,6 +94,14 @@ export function CreateOrder({
     if (bootedRef.current) return;
     bootedRef.current = true;
     const params = new URLSearchParams(window.location.search);
+    const paramVertical = params.get("vertical");
+    const handoff = parseHandoff(window.location.search);
+    const initialVertical: Vertical =
+      paramVertical === "instamart" || handoff?.vertical === "instamart"
+        ? "instamart"
+        : "food";
+    setVertical(initialVertical);
+    setVerticalReady(true);
     const swiggy = params.get("swiggy");
     if (swiggy) {
       const reason = params.get("reason");
@@ -97,23 +110,33 @@ export function CreateOrder({
         ok: swiggy === "connected",
         message:
           swiggy === "connected"
-            ? "Swiggy connected. Loading live restaurants…"
+            ? initialVertical === "instamart"
+              ? "Swiggy connected. Loading Instamart…"
+              : "Swiggy connected. Loading live restaurants…"
             : `Swiggy connection failed${reason ? `: ${reason}` : ""}. Please retry.`,
       });
-      window.history.replaceState({}, "", window.location.pathname);
+      params.delete("swiggy");
+      params.delete("reason");
+      const nextSearch = params.toString();
+      window.history.replaceState(
+        {},
+        "",
+        nextSearch ? `${window.location.pathname}?${nextSearch}` : window.location.pathname,
+      );
     }
     void loadCommerceContext();
   }, [loadCommerceContext]);
 
-  // Load restaurants (Food only) for the resolved address. Keyed on address
-  // only — auto-selecting a store must never re-fetch the list.
+  // Load Food restaurants or the Instamart store for the resolved address.
+  // Keyed on address + vertical — auto-selecting a store never re-fetches.
   useEffect(() => {
-    if (address === undefined) return;
+    if (!verticalReady || address === undefined) return;
     let active = true;
     void Promise.resolve().then(async () => {
       if (!active) return;
       setStoresLoading(true);
-      const result = await listStoresAction("food", {
+      setError(null);
+      const result = await listStoresAction(vertical, {
         addressId: address?.id,
       });
       if (!active) return;
@@ -121,22 +144,41 @@ export function CreateOrder({
       if (!result.ok) {
         setError(result.error);
         setStores([]);
+        setStoreId("");
         return;
       }
       setStores(result.data);
-      setStoreId((current) => current || result.data[0]?.id || "");
+      setStoreId((current) =>
+        result.data.some((store) => store.id === current)
+          ? current
+          : result.data[0]?.id || "",
+      );
     });
     return () => {
       active = false;
     };
-  }, [address]);
+  }, [address, vertical, verticalReady]);
 
+  const isInstamart = vertical === "instamart";
   const selectedStore = stores.find((store) => store.id === storeId);
+
+  function handleVerticalChange(nextVertical: Vertical) {
+    if (nextVertical === vertical) return;
+    setVertical(nextVertical);
+    setStoreId("");
+    setStores([]);
+    setStoresLoading(true);
+    setError(null);
+  }
 
   async function handleSubmit() {
     setError(null);
     if (!selectedStore) {
-      setError("Pick a restaurant first.");
+      setError(
+        isInstamart
+          ? "Pick an Instamart store first."
+          : "Pick a restaurant first.",
+      );
       return;
     }
     if (location.trim().length < 5) {
@@ -146,7 +188,7 @@ export function CreateOrder({
 
     setSubmitting(true);
     const result = await createOrderAction({
-      vertical: "food",
+      vertical,
       storeId: selectedStore.id,
       storeName: selectedStore.name,
       deliveryLocation: formatDeliveryWithGroupName(groupName, location),
@@ -168,7 +210,7 @@ export function CreateOrder({
     setStoresLoading(true);
     // Pass the address id when we have one; otherwise the server resolves the
     // saved address itself (resolveAddressId), so Retry works either way.
-    const result = await listStoresAction("food", {
+    const result = await listStoresAction(vertical, {
       addressId: address?.id,
     });
     setStoresLoading(false);
@@ -187,8 +229,16 @@ export function CreateOrder({
     <div className="space-y-5">
       <FeatureHeader
         actor={actor}
-        title="Start a group order"
-        subtitle="Pick one Swiggy restaurant. Everyone joins this group and adds dishes from it."
+        title={
+          isInstamart
+            ? "Start an Instamart group order"
+            : "Start a group order"
+        }
+        subtitle={
+          isInstamart
+            ? "One shared Instamart cart for groceries and essentials. Everyone joins and adds items together."
+            : "Pick one Swiggy restaurant. Everyone joins this group and adds dishes from it."
+        }
         backHref="/group-orders"
         backLabel="Campus orders"
         actions={
@@ -299,12 +349,35 @@ export function CreateOrder({
       ) : null}
 
       <Card className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {(["food", "instamart"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={vertical === option}
+              onClick={() => handleVerticalChange(option)}
+              className={cn(
+                "min-h-9 rounded-pill px-4 py-1.5 text-xs font-bold transition-colors",
+                vertical === option
+                  ? option === "instamart"
+                    ? "bg-mint text-white shadow-sm"
+                    : "bg-primary text-white shadow-sm"
+                  : "border border-border bg-surface-raised text-muted hover:border-primary/40 hover:text-ink",
+              )}
+            >
+              {option === "food" ? "Food delivery" : "Instamart"}
+            </button>
+          ))}
+        </div>
+
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-            Pick a restaurant
+            {isInstamart ? "Instamart store" : "Pick a restaurant"}
           </p>
           <p className="mt-1 text-xs text-muted">
-            One restaurant for the whole group. Everyone adds dishes from it.
+            {isInstamart
+              ? "Everyone joins this shared cart and adds groceries and snacks from Instamart."
+              : "One restaurant for the whole group. Everyone adds dishes from it."}
           </p>
         </div>
 
@@ -352,7 +425,9 @@ export function CreateOrder({
               </div>
             ) : (
               <p className="text-sm text-muted">
-                No Swiggy restaurants found near this address right now.
+                {isInstamart
+                  ? "No Instamart store available near this address right now."
+                  : "No Swiggy restaurants found near this address right now."}
               </p>
             )}
           </div>
@@ -380,7 +455,11 @@ export function CreateOrder({
             value={groupName}
             onChange={(event) => setGroupName(event.target.value)}
             maxLength={60}
-            placeholder="e.g. Block B Late Night Biryani"
+            placeholder={
+              isInstamart
+                ? "e.g. Block B Snacks & Cold Drinks"
+                : "e.g. Block B Late Night Biryani"
+            }
             className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
           />
           <span className="mt-1 block text-xs text-muted">
@@ -440,7 +519,11 @@ export function CreateOrder({
           disabled={submitting || storesLoading || !selectedStore}
           onClick={handleSubmit}
         >
-          {submitting ? "Creating…" : "Create group order"}
+          {submitting
+            ? "Creating…"
+            : isInstamart
+              ? "Create Instamart group order"
+              : "Create group order"}
         </Button>
         <Link href="/group-orders" className={buttonStyles("ghost", "lg")}>
           Cancel

@@ -23,6 +23,8 @@ export function RestaurantCard({
       ? formatPaise(store.costForTwoPaise)
       : "—";
 
+  const isInstamart = store.vertical === "instamart";
+
   return (
     <article
       onClick={onSelect}
@@ -38,12 +40,34 @@ export function RestaurantCard({
         group block cursor-pointer transition-transform duration-150
         rounded-2xl
         ${selected
-          ? "ring-2 ring-orange-500 ring-offset-2"
+          ? isInstamart
+            ? "ring-2 ring-mint ring-offset-2"
+            : "ring-2 ring-orange-500 ring-offset-2"
           : "hover:scale-[0.98]"}
       `}
     >
       <div className="relative h-40 w-full overflow-hidden rounded-2xl bg-surface-raised">
-        {store.imageUrl ? (
+        {isInstamart ? (
+          <div className="flex size-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-mint-soft via-emerald-50 to-white text-mint">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="size-12"
+            >
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+              <path d="M3 6h18" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+            <span className="text-xs font-extrabold uppercase tracking-wider text-mint">
+              Instamart
+            </span>
+          </div>
+        ) : store.imageUrl ? (
           <Image
             src={store.imageUrl}
             alt={store.name}
