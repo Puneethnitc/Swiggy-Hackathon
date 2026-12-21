@@ -453,24 +453,23 @@ export function OrderDetail({
           <p className="text-[11px] uppercase tracking-wide text-muted">
             Your share
           </p>
-          <p className="mt-1 text-lg font-semibold">
+          <p className="mt-1 text-lg font-semibold text-mint">
             {me
               ? formatPaise(shareByUser.get(me.user_id)?.sharePaise ?? 0)
               : "Join to see"}
           </p>
         </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted">
-            Group summary
-          </p>
-          <p className="mt-1 text-lg font-semibold">
-            {confirmedMembers.length} of {members.length} confirmed
-          </p>
-          <p className="mt-0.5 text-xs text-muted">
-            Pickup: {order.delivery_location}
-          </p>
-        </Card>
       </div>
+
+      <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+        <p className="min-w-0 flex-1 truncate text-xs text-muted">
+          <span className="font-semibold text-ink">Pickup:</span>{" "}
+          {order.delivery_location}
+        </p>
+        <span className="shrink-0 rounded-pill bg-surface px-3 py-1 text-xs font-semibold text-ink ring-1 ring-border">
+          {confirmedMembers.length} of {members.length} confirmed
+        </span>
+      </Card>
 
       {isOpen ? (
         <Card className="bg-primary-soft">
@@ -488,6 +487,14 @@ export function OrderDetail({
               onClick={() => void run("join", () => joinOrderAction(orderId))}
             >
               {busy === "join" ? "Joining…" : "Join this order"}
+            </Button>
+          ) : isHost ? (
+            <Button
+              className="mt-3 w-full sm:w-auto"
+              disabled={busy === "lock"}
+              onClick={() => void run("lock", () => lockOrderAction(orderId))}
+            >
+              {busy === "lock" ? "Locking…" : "Lock cart & place order"}
             </Button>
           ) : null}
         </Card>

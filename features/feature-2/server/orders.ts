@@ -404,7 +404,15 @@ export async function lockOrderForActor(
   actor: Actor,
   orderId: string,
 ): Promise<LockResult> {
-  await getOrderOrThrow(db, orderId, actor);
+  const order = await getOrderOrThrow(db, orderId, actor);
+  if (order.status === "OPEN" && order.host_user_id === actor.userId) {
+    const { error } = await db
+      .from("group_orders")
+      .update({ closes_at: new Date().toISOString() })
+      .eq("id", orderId)
+      .eq("status", "OPEN");
+    if (error) throw dbError(error.message);
+  }
   return lockOrderIfExpired(db, orderId);
 }
 

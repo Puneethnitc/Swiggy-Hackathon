@@ -155,7 +155,7 @@ export function OrderRadar({
         </div>
 
         {/* Clear side-by-side active groups list */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
@@ -198,7 +198,7 @@ export function OrderRadar({
                           : "border-border bg-surface hover:border-primary/30",
                       )}
                     >
-                      <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
                         <span
                           className={cn(
                             "flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white",

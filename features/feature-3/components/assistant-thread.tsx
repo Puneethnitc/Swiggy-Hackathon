@@ -6,6 +6,7 @@ import { formatPaise } from "@/shared/lib/money";
 import { Card } from "@/shared/ui/primitives/card";
 import { NutriBot } from "@/shared/ui/nutri-bot";
 import { formatIstTime } from "@/features/feature-3/lib/dates";
+import { compressImageFile } from "@/features/feature-3/lib/image";
 import type {
   AssistantMessage,
   RecommendationCard,
@@ -13,7 +14,10 @@ import type {
   TodaySummary,
   Vertical,
 } from "@/features/feature-3/lib/types";
-import { sendAssistantMessage } from "@/features/feature-3/server/actions";
+import {
+  parsePhotoMeal,
+  sendAssistantMessage,
+} from "@/features/feature-3/server/actions";
 import { ConnectSwiggy } from "@/features/feature-3/components/connect-swiggy";
 import {
   BarChartIcon,
@@ -71,6 +75,8 @@ export function AssistantThread({
   const [pending, setPending] = useState(false);
   const [pendingText, setPendingText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [analyzingPhoto, setAnalyzingPhoto] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const hasScrolledOnce = useRef(false);
 
@@ -105,6 +111,42 @@ export function AssistantThread({
     } finally {
       setPending(false);
       setPendingText(null);
+    }
+  }
+
+  async function handlePhotoUpload(file: File | null) {
+    if (!file || pending || analyzingPhoto) return;
+    setError(null);
+    setAnalyzingPhoto(true);
+    try {
+      const dataUrl = await compressImageFile(file);
+      const parsed = await parsePhotoMeal({
+        imageDataUrl: dataUrl,
+        note: input.trim() || undefined,
+      });
+      if (!parsed.ok) {
+        setError(parsed.error);
+        return;
+      }
+      const names = parsed.data.items
+        .map((item) => item.name)
+        .filter((name) => name && name.toLowerCase() !== "unknown");
+      const dishLabel = names.length > 0 ? names.join(", ") : "the food in my photo";
+      const totalCals = Math.round(
+        parsed.data.items.reduce((sum, item) => sum + item.calories, 0),
+      );
+      const totalProtein = Math.round(
+        parsed.data.items.reduce((sum, item) => sum + item.proteinG, 0),
+      );
+      const userQuestion = input.trim();
+      const prompt = userQuestion
+        ? `I scanned a photo of ${dishLabel} (~${totalCals} kcal, ~${totalProtein}g protein). ${userQuestion}`
+        : `I scanned a photo of ${dishLabel} (~${totalCals} kcal, ~${totalProtein}g protein). Tell me how it fits my goals and suggest similar Swiggy options within my budget.`;
+      await send(prompt);
+    } catch {
+      setError("Could not analyze that photo. Please try another image.");
+    } finally {
+      setAnalyzingPhoto(false);
     }
   }
 
@@ -374,9 +416,45 @@ export function AssistantThread({
                 className="max-h-28 min-h-10 w-full resize-none bg-transparent px-3 py-2 text-sm text-ink outline-none placeholder:text-muted"
               />
             </label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                void handlePhotoUpload(event.target.files?.[0] ?? null);
+                event.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              disabled={pending || analyzingPhoto}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Upload food photo"
+              title={analyzingPhoto ? "Analyzing photo…" : "Upload a food photo"}
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-raised text-ink transition-colors hover:border-primary hover:text-primary disabled:opacity-40"
+            >
+              {analyzingPhoto ? (
+                <span className="text-[11px] font-bold">…</span>
+              ) : (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="size-4"
+                >
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+              )}
+            </button>
             <button
               type="submit"
-              disabled={pending || input.trim().length === 0}
+              disabled={pending || analyzingPhoto || input.trim().length === 0}
               aria-label="Send message"
               className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white transition-colors hover:bg-primary-strong disabled:opacity-40"
             >

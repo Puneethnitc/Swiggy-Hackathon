@@ -5,6 +5,7 @@ import { NutriBot } from "@/shared/ui/nutri-bot";
 import type { NutriState } from "@/features/feature-3/lib/types";
 import { ConnectSwiggy } from "@/features/feature-3/components/connect-swiggy";
 import { MealLogList } from "@/features/feature-3/components/meal-log-list";
+import { MessMenuWatch } from "@/features/feature-3/components/mess-menu-watch";
 import { NotificationList } from "@/features/feature-3/components/notification-list";
 import {
   BarChartIcon,
@@ -152,6 +153,8 @@ export function TodayView({
           );
         })}
       </section>
+
+      <MessMenuWatch />
 
       {notifications.length > 0 ? (
         <section className="space-y-2.5">
