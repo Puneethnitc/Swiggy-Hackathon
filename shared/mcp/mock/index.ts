@@ -151,7 +151,7 @@ function getRestaurantMenu(args: Record<string, unknown>) {
       isOpen: true,
       deliveryTime: restaurant.deliveryTimeMinutes,
       slaString: restaurant.deliveryTimeRange,
-      address: `${restaurant.areaName}, Institute of Technology`,
+      address: `${restaurant.areaName}, Campus`,
       imageUrl: restaurant.imageUrl,
     },
     categories: Array.from(grouped.entries()).map(([title, items]) => ({

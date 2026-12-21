@@ -134,9 +134,18 @@ async function resolveProfile(
   }
   if (anyProfile) {
     if (anyProfile.campus_id !== campus.id) {
-      throw new Error(
-        "This account belongs to another campus. Use an email for the selected campus.",
-      );
+      const { data: updated, error: updateError } = await db
+        .from("profiles")
+        .update({ campus_id: campus.id })
+        .eq("id", anyProfile.id)
+        .select("id,campus_id,display_name,college_email")
+        .single();
+      if (updateError || !updated) {
+        throw new Error(
+          `Could not update campus for profile: ${updateError?.message ?? "unknown error"}`,
+        );
+      }
+      return updated as ProfileRecord;
     }
     return anyProfile as ProfileRecord;
   }

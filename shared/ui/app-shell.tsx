@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutCampusPass } from "@/shared/auth/actions";
 import type { CampusProfile } from "@/shared/auth/profile";
-import { CAMPUS_PASS_LABEL, DEMO_CAMPUS } from "@/shared/config/demo";
+import { CAMPUS_PASS_LABEL } from "@/shared/config/demo";
 import { FEATURES } from "@/shared/features/registry";
 import { cn } from "@/shared/lib/cn";
 import { Avatar } from "@/shared/ui/primitives/avatar";
@@ -43,9 +43,11 @@ export function AppShell({
               <span className="block truncate text-sm font-bold leading-tight">
                 Swiggy Campus
               </span>
-              <span className="block truncate text-[11px] text-muted">
-                {profile?.collegeName || DEMO_CAMPUS.name}
-              </span>
+              {profile?.collegeName ? (
+                <span className="block truncate text-[11px] text-muted">
+                  {profile.collegeName}
+                </span>
+              ) : null}
             </span>
           </Link>
 

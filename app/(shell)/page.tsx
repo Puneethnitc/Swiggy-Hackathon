@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { DEMO_CAMPUS } from "@/shared/config/demo";
 import { clientEnv } from "@/shared/config/env";
 import { getCampusProfile } from "@/shared/auth/profile";
 import { getAddresses, searchRestaurants } from "@/shared/mcp/tools/food";
@@ -409,7 +408,7 @@ export default async function DashboardPage({
   }
 
   const delivery = await getDeliveryStatus(profile.email);
-  const campusLabel = profile.collegeName || DEMO_CAMPUS.name;
+  const campusLabel = profile.collegeName || "Your Campus";
 
   return (
     <div className="space-y-10">

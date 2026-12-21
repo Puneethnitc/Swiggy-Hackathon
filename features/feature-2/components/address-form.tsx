@@ -74,7 +74,7 @@ export function AddressForm({
             required
             minLength={10}
             maxLength={300}
-            placeholder="Hostel Block A, Room 214, Institute of Technology"
+            placeholder="Hostel Block A, Room 214, Your College Name"
             className="w-full rounded-xl border border-border bg-surface-raised px-3 py-2 text-sm"
           />
         </label>
