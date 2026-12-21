@@ -81,6 +81,53 @@ function mapExtraction(
   };
 }
 
+function toNimFeatureError(
+  scope: "meal-text" | "meal-photo",
+  error: NimError,
+): Feature3Error {
+  console.error(
+    `[feature-3] ${scope} NIM error: code=${error.code} status=${error.status ?? "none"} message=${error.message}`,
+  );
+  const target = scope === "meal-photo" ? "that photo" : "that meal";
+  const unchanged =
+    scope === "meal-photo"
+      ? "Your saved meals are unchanged;"
+      : "Your diary is unchanged;";
+  const fallback =
+    scope === "meal-photo"
+      ? "try again or log the meal another way."
+      : "try again or enter it manually.";
+
+  if (error.code === "AUTH_REQUIRED") {
+    return new Feature3Error(
+      "NIM_UNAVAILABLE",
+      `NVIDIA NIM rejected the API key. ${unchanged} check NVIDIA_API_KEY and restart the server.`,
+    );
+  }
+  if (error.code === "RATE_LIMITED") {
+    return new Feature3Error(
+      "NIM_UNAVAILABLE",
+      `NVIDIA NIM is rate-limiting requests right now. ${unchanged} wait a moment and ${fallback}`,
+    );
+  }
+  if (error.code === "TIMEOUT") {
+    return new Feature3Error(
+      "NIM_UNAVAILABLE",
+      `NVIDIA NIM timed out analyzing ${target}. ${unchanged} ${fallback}`,
+    );
+  }
+  if (error.status === 503) {
+    return new Feature3Error(
+      "NIM_UNAVAILABLE",
+      `NVIDIA NIM's vision/model service is temporarily unavailable (HTTP 503). ${unchanged} ${fallback}`,
+    );
+  }
+  return new Feature3Error(
+    "NIM_UNAVAILABLE",
+    `Nutri couldn't analyze ${target} right now. ${unchanged} ${fallback}`,
+  );
+}
+
 export async function parseMealFromText(text: string): Promise<MealPreview> {
   const trimmed = text.trim();
   try {
@@ -96,10 +143,7 @@ export async function parseMealFromText(text: string): Promise<MealPreview> {
     });
   } catch (error) {
     if (error instanceof NimError) {
-      throw new Feature3Error(
-        "NIM_UNAVAILABLE",
-        "Nutri couldn't analyze that meal right now. Your diary is unchanged; try again or enter it manually.",
-      );
+      throw toNimFeatureError("meal-text", error);
     }
     throw error;
   }
@@ -131,10 +175,7 @@ export async function parseMealFromPhoto(input: {
     });
   } catch (error) {
     if (error instanceof NimError) {
-      throw new Feature3Error(
-        "NIM_UNAVAILABLE",
-        "Nutri couldn't analyze that photo right now. Your saved meals are unchanged; try again or log the meal another way.",
-      );
+      throw toNimFeatureError("meal-photo", error);
     }
     throw error;
   }

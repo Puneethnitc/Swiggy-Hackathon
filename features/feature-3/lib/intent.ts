@@ -29,7 +29,9 @@ export function toAssistantPlan(output: AssistantPlanOutput): AssistantPlan {
 }
 
 export function planRequiresMcp(plan: AssistantPlan): boolean {
-  if (plan.intent === "off_topic") return false;
+  if (plan.intent === "off_topic" || plan.intent === "nutrition_question") {
+    return false;
+  }
   if (
     plan.intent === "recommend_food" ||
     plan.intent === "recommend_snack" ||

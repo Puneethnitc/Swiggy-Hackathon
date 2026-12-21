@@ -44,7 +44,7 @@ export function CampusPassCard({
           <p className="mt-1 max-w-xl text-sm text-muted">
             {mode === "signup"
               ? "Sign up with your campus email — your campus is matched automatically from the email domain."
-              : "Log in with the campus email and access code you signed up with."}
+              : "Log in with the campus email you signed up with."}
           </p>
         </div>
         <span className="rounded-pill bg-surface-raised px-3 py-1 text-[11px] font-semibold text-muted">
@@ -76,7 +76,7 @@ export function CampusPassCard({
         ))}
       </div>
 
-      <form action={action} className="mt-4 grid gap-3 sm:grid-cols-2">
+      <form action={action} className="mt-4 grid gap-3">
         <input type="hidden" name="mode" value={mode} />
         <label className="block text-sm">
           <span className="mb-1 block font-medium">College email</span>
@@ -89,20 +89,9 @@ export function CampusPassCard({
             className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
           />
         </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">Access code</span>
-          <input
-            name="otp"
-            inputMode="numeric"
-            required
-            autoComplete="one-time-code"
-            placeholder="6-digit access code"
-            className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
-          />
-        </label>
         {mode === "signup" ? (
           <>
-            <label className="block text-sm sm:col-span-2">
+            <label className="block text-sm">
               <span className="mb-1 block font-medium">College name</span>
               <input
                 name="collegeName"
@@ -112,7 +101,7 @@ export function CampusPassCard({
                 className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
               />
             </label>
-            <label className="block text-sm sm:col-span-2">
+            <label className="block text-sm">
               <span className="mb-1 block font-medium">
                 Your name <span className="text-muted">(optional)</span>
               </span>
@@ -126,7 +115,7 @@ export function CampusPassCard({
           </>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={pending}>
             {pending
               ? mode === "signup"

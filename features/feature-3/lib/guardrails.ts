@@ -127,6 +127,24 @@ export function isObviouslyOffTopic(message: string): boolean {
   return OFF_TOPIC_TERMS.some((term) => lower.includes(term));
 }
 
+const RECOMMENDATION_REQUEST_RE =
+  /\b(recommend|suggest|find|order|buy|delivery|deliver|swiggy|instamart|dineout|dine out|eat out|restaurant|restaurants|cafe|place to eat|places to eat|options?|dishes|meals? under|snacks? under|what should i eat|where (?:can|should) i eat|under\s*(?:₹|rs\.?|inr|\d)|budget|menu)\b/i;
+
+const PERSONAL_PROGRESS_RE =
+  /\b(logged|remaining|left today|today'?s|this week|weekly|so far|how am i doing|my progress|my target|my goal|my budget|my diary|my intake|my spend|did i eat|have i eaten|have i logged)\b/i;
+
+const NUTRITION_QUESTION_RE =
+  /\b(how (?:much|mush|many)|what(?:'s| is| are)|tell me|check|give me)\b.*\b(protein|calorie|calories|kcal|carb|carbs|carbohydrate|fat|fats|macro|macros|fiber|fibre|nutrition|nutritional|nutrient|nutrients|sugar)\b|\b(protein|calorie|calories|kcal|carb|carbs|fat|fats|macro|macros|nutrition|nutritional)\s+(?:in|of|for|content)\b/i;
+
+export function isNutritionInfoQuestion(message: string): boolean {
+  const trimmed = message.trim();
+  if (!trimmed) return false;
+  if (isMedicalRequest(trimmed) || isObviouslyOffTopic(trimmed)) return false;
+  if (RECOMMENDATION_REQUEST_RE.test(trimmed)) return false;
+  if (PERSONAL_PROGRESS_RE.test(trimmed)) return false;
+  return NUTRITION_QUESTION_RE.test(trimmed);
+}
+
 /**
  * Hard guardrail: off-topic plans never carry services, MCP work, or mutations.
  */
@@ -136,6 +154,14 @@ export function sanitizeAssistantPlan(plan: AssistantPlan): AssistantPlan {
       ...plan,
       services: [],
       query: "",
+      needsDiary: false,
+      needsConfirmation: false,
+    };
+  }
+  if (plan.intent === "nutrition_question") {
+    return {
+      ...plan,
+      services: [],
       needsDiary: false,
       needsConfirmation: false,
     };

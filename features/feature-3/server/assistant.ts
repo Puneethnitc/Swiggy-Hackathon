@@ -4,6 +4,7 @@ import {
   FOOD_ONLY_REPLY,
   MEDICAL_LIMIT_REPLY,
   isMedicalRequest,
+  isNutritionInfoQuestion,
   isObviouslyOffTopic,
   sanitizeAssistantPlan,
 } from "@/features/feature-3/lib/guardrails";
@@ -13,12 +14,20 @@ import {
   toAssistantPlan,
 } from "@/features/feature-3/lib/intent";
 import {
+  evaluateComposition,
+  lookupComposition,
+} from "@/features/feature-3/lib/nutrition";
+import type { CompositionEntry } from "@/features/feature-3/data/food-composition";
+import {
   assistantPlanSchema,
   assistantMessageInputSchema,
+  nutritionAnswerSchema,
 } from "@/features/feature-3/lib/schemas";
 import {
   ASSISTANT_PLANNER_SYSTEM_PROMPT,
+  NUTRITION_QA_SYSTEM_PROMPT,
   assistantPlannerUserPrompt,
+  nutritionQaUserPrompt,
 } from "@/features/feature-3/lib/prompts";
 import type {
   Actor,
@@ -229,22 +238,89 @@ function serviceLabel(vertical: Vertical): string {
   return "Dineout";
 }
 
+function buildContextSummaries(
+  profile: Feature3Profile,
+  today: TodaySummary | null,
+): { profileSummary: string; todaySummary: string } {
+  const profileSummary = [
+    `goal=${profile.goal}`,
+    `diet=${profile.diet}`,
+    `dailyBudgetPaise=${profile.dailyBudgetPaise}`,
+    `allergies=${profile.allergies.join(", ") || "none"}`,
+    `restrictions=${profile.restrictions.join(", ") || "none"}`,
+  ].join("; ");
+  const todaySummary = today
+    ? `calories=${today.totals.calories}; proteinG=${today.totals.proteinG}; targetProteinG=${today.targets.proteinG}; spendPaise=${today.spendPaise}; remainingBudgetPaise=${today.remainingBudgetPaise}; meals=${today.meals.map((meal) => `${meal.mealSlot}:${meal.items.map((item) => item.name).join("+")}`).join(", ") || "none"}`
+    : "no diary summary";
+  return { profileSummary, todaySummary };
+}
+
+function summarizeCompositionReference(entry: CompositionEntry): string {
+  const units = Object.entries(entry.units)
+    .map(([unit, grams]) => {
+      const v = evaluateComposition(entry, grams);
+      return `1 ${unit} (${grams} g) = ${v.calories} kcal, ${v.proteinG} g protein, ${v.carbsG} g carbs, ${v.fatG} g fat`;
+    })
+    .join("; ");
+  return `${entry.name}: per 100 g = ${entry.per100.calories} kcal, ${entry.per100.proteinG} g protein, ${entry.per100.carbsG} g carbs, ${entry.per100.fatG} g fat; ${units}. Source: ${entry.source}.`;
+}
+
+function formatReferenceFallback(entry: CompositionEntry): string {
+  const unitGrams = entry.units[entry.defaultUnit] ?? 100;
+  const perUnit = evaluateComposition(entry, unitGrams);
+  return `1 ${entry.defaultUnit} of ${entry.name.toLowerCase()} (approx. ${unitGrams} g) has about ${perUnit.proteinG} g protein, ${perUnit.calories} kcal, ${perUnit.carbsG} g carbs, and ${perUnit.fatG} g fat. Per 100 g: ${entry.per100.proteinG} g protein, ${entry.per100.calories} kcal, ${entry.per100.carbsG} g carbs, ${entry.per100.fatG} g fat. Values are approximate estimates (${entry.source}).`;
+}
+
+async function answerNutritionQuestion(input: {
+  message: string;
+  query: string;
+  profile: Feature3Profile;
+  today: TodaySummary | null;
+}): Promise<string> {
+  const entry =
+    lookupComposition(input.message) ??
+    (input.query ? lookupComposition(input.query) : null);
+  const { profileSummary, todaySummary } = buildContextSummaries(
+    input.profile,
+    input.today,
+  );
+  try {
+    const result = await textJson({
+      systemPrompt: NUTRITION_QA_SYSTEM_PROMPT,
+      userPrompt: nutritionQaUserPrompt({
+        message: input.message,
+        referenceSummary: entry ? summarizeCompositionReference(entry) : null,
+        profileSummary,
+        todaySummary,
+      }),
+      schema: nutritionAnswerSchema,
+    });
+    return result.data.answer;
+  } catch (error) {
+    if (entry) return formatReferenceFallback(entry);
+    if (error instanceof NimError) {
+      throw new Feature3Error(
+        "NIM_UNAVAILABLE",
+        "Nutri couldn't answer that nutrition question right now. Your saved diary is unchanged; try again shortly.",
+      );
+    }
+    throw new Feature3Error(
+      "NIM_UNAVAILABLE",
+      "Nutri couldn't answer that nutrition question right now. Your saved diary is unchanged; try again shortly.",
+    );
+  }
+}
+
 async function planTurn(input: {
   message: string;
   profile: Feature3Profile;
   today: TodaySummary | null;
   nowIso: string;
 }): Promise<AssistantPlan> {
-  const profileSummary = [
-    `goal=${input.profile.goal}`,
-    `diet=${input.profile.diet}`,
-    `dailyBudgetPaise=${input.profile.dailyBudgetPaise}`,
-    `allergies=${input.profile.allergies.join(", ") || "none"}`,
-    `restrictions=${input.profile.restrictions.join(", ") || "none"}`,
-  ].join("; ");
-  const todaySummary = input.today
-    ? `calories=${input.today.totals.calories}; proteinG=${input.today.totals.proteinG}; targetProteinG=${input.today.targets.proteinG}; spendPaise=${input.today.spendPaise}; remainingBudgetPaise=${input.today.remainingBudgetPaise}; meals=${input.today.meals.map((meal) => `${meal.mealSlot}:${meal.items.map((item) => item.name).join("+")}`).join(", ") || "none"}`
-    : "no diary summary";
+  const { profileSummary, todaySummary } = buildContextSummaries(
+    input.profile,
+    input.today,
+  );
   try {
     const planResult = await textJson({
       systemPrompt: ASSISTANT_PLANNER_SYSTEM_PROMPT,
@@ -257,6 +333,20 @@ async function planTurn(input: {
       schema: assistantPlanSchema,
     });
     let plan = sanitizeAssistantPlan(toAssistantPlan(planResult.data));
+    if (
+      (plan.intent === "recommend_food" ||
+        plan.intent === "recommend_snack" ||
+        plan.intent === "recommend_dineout") &&
+      isNutritionInfoQuestion(input.message)
+    ) {
+      return sanitizeAssistantPlan({
+        ...plan,
+        intent: "nutrition_question",
+        services: [],
+        needsDiary: false,
+        needsConfirmation: false,
+      });
+    }
     if (
       (plan.intent === "recommend_food" ||
         plan.intent === "recommend_snack" ||
@@ -394,6 +484,18 @@ export async function runAssistantTurn(input: {
     return finish({
       intent: plan.intent,
       reply: weeklyReply(input.weekly),
+    });
+  }
+  if (plan.intent === "nutrition_question") {
+    const reply = await answerNutritionQuestion({
+      message,
+      query: plan.query,
+      profile: input.profile,
+      today: input.today,
+    });
+    return finish({
+      intent: plan.intent,
+      reply,
     });
   }
 

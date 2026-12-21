@@ -58,6 +58,7 @@ export const assistantPlanSchema = z
   .object({
     intent: z.enum([
       "log_meal",
+      "nutrition_question",
       "recommend_food",
       "recommend_snack",
       "recommend_dineout",
@@ -93,6 +94,12 @@ export const assistantPlanSchema = z
   .strict();
 
 export type AssistantPlanOutput = z.infer<typeof assistantPlanSchema>;
+
+export const nutritionAnswerSchema = z
+  .object({
+    answer: boundedString(1000).min(1),
+  })
+  .strict();
 
 export const profileInputSchema = z
   .object({

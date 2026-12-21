@@ -167,6 +167,7 @@ export interface RuntimeCheck {
 
 export type AssistantIntent =
   | "log_meal"
+  | "nutrition_question"
   | "recommend_food"
   | "recommend_snack"
   | "recommend_dineout"

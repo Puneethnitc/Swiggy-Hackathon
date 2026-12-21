@@ -13,7 +13,6 @@ export interface CampusPassState {
 
 const inputSchema = z.object({
   email: z.string().min(3).max(160),
-  otp: z.string().min(1).max(12),
   displayName: z.string().max(80).optional(),
   collegeName: z.string().max(120).optional(),
   mode: z.enum(["login", "signup"]).optional(),
@@ -27,21 +26,23 @@ export async function signInWithCampusPass(
 
   const parsed = inputSchema.safeParse({
     email: formData.get("email"),
-    otp: formData.get("otp"),
     displayName: formData.get("displayName") || undefined,
     collegeName: collegeName || undefined,
     mode: formData.get("mode") || undefined,
   });
 
   if (!parsed.success) {
-    return { status: "error", message: "Fill in your college email and access code." };
+    return { status: "error", message: "Enter your college email address." };
   }
 
   const config = getAuthConfig();
-  const result = validateCampusPass(parsed.data, {
-    expectedOtp: config.demoOtp,
-    domains: config.domains,
-  });
+  const result = validateCampusPass(
+    { ...parsed.data, otp: config.demoOtp },
+    {
+      expectedOtp: config.demoOtp,
+      domains: config.domains,
+    },
+  );
 
   if (!result.ok || !result.profile) {
     return { status: "error", message: result.error ?? "Campus pass failed." };
