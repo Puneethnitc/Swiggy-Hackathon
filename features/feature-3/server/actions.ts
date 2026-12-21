@@ -11,11 +11,12 @@ import {
 import type {
   ActionResult,
   AssistantTurnResult,
+  CartAddResult,
   Feature3Profile,
   MealPreview,
   MealSlot,
   NotificationItem,
-  NutriMateState,
+  NutriState,
 } from "@/features/feature-3/lib/types";
 import {
   buildHistory,
@@ -43,6 +44,7 @@ import {
   saveFeature3Profile,
 } from "@/features/feature-3/server/profile";
 import { addFoodRecommendationToDiary } from "@/features/feature-3/server/recommendations";
+import { addRecommendationToCart } from "@/features/feature-3/server/ordering";
 import { resolveActor } from "@/features/feature-3/server/session";
 import {
   loadThreadMessages,
@@ -93,13 +95,13 @@ async function requireActor(): Promise<Actor> {
   if (!actor) {
     throw new Feature3Error(
       "NO_CAMPUS_PASS",
-      "Verify your college email with Campus Pass to use NutriMate.",
+      "Verify your college email with Campus Pass to use Nutri.",
     );
   }
   return actor;
 }
 
-export async function loadNutriMateState(): Promise<NutriMateState> {
+export async function loadNutriState(): Promise<NutriState> {
   try {
     const runtime = checkLiveRuntime();
     if (!runtime.ok) {
@@ -153,12 +155,12 @@ export async function loadNutriMateState(): Promise<NutriMateState> {
     logUnknownError("state load", error);
     return {
       status: "error",
-      message: "Could not load NutriMate. Please refresh and try again.",
+      message: "Could not load Nutri. Please refresh and try again.",
     };
   }
 }
 
-export async function saveNutriMateProfile(
+export async function saveNutriProfile(
   input: unknown,
 ): Promise<ActionResult<Feature3Profile>> {
   try {
@@ -296,7 +298,7 @@ export async function sendAssistantMessage(
     if (!profile) {
       throw new Feature3Error(
         "NO_PROFILE",
-        "Create your profile and targets before asking NutriMate for recommendations.",
+        "Create your profile and targets before asking Nutri for recommendations.",
       );
     }
     const today = await buildTodaySummary(actor.profileId, profile);
@@ -339,7 +341,7 @@ export async function markNotification(
   }
 }
 
-export async function exportNutriMateData(): Promise<
+export async function exportNutriData(): Promise<
   ActionResult<{ json: string }>
 > {
   try {
@@ -364,7 +366,7 @@ export async function exportNutriMateData(): Promise<
   }
 }
 
-export async function deleteNutriMateData(): Promise<
+export async function deleteNutriData(): Promise<
   ActionResult<{ deleted: true }>
 > {
   try {
@@ -396,6 +398,33 @@ export async function addRecommendedMealToDiary(
       userId: actor.profileId,
       externalId: parsed.data.externalId,
       mealSlot: parsed.data.mealSlot,
+    });
+    return { ok: true, data: result };
+  } catch (error) {
+    return errorResult(error);
+  }
+}
+
+export async function addRecommendedItemToCart(
+  input: unknown,
+): Promise<ActionResult<CartAddResult>> {
+  try {
+    const actor = await requireActor();
+    const parsed = z
+      .object({
+        vertical: z.enum(["food", "instamart"]),
+        externalId: z.string().trim().min(1).max(300),
+        quantity: z.number().int().min(1).max(10).optional(),
+      })
+      .safeParse(input);
+    if (!parsed.success) {
+      throw new Feature3Error("VALIDATION", "Invalid cart request.");
+    }
+    const result = await addRecommendationToCart({
+      userId: actor.profileId,
+      vertical: parsed.data.vertical,
+      externalId: parsed.data.externalId,
+      quantity: parsed.data.quantity ?? 1,
     });
     return { ok: true, data: result };
   } catch (error) {

@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatPaise } from "@/shared/lib/money";
+import { cn } from "@/shared/lib/cn";
 import { Button, buttonStyles } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
 import { EmptyState } from "@/shared/ui/primitives/empty-state";
 import { ErrorState } from "@/shared/ui/primitives/error-state";
 import { Skeleton } from "@/shared/ui/primitives/skeleton";
 import { Timer } from "@/shared/ui/primitives/timer";
-import { FeatureHeader } from "@/features/feature-2/components/feature-header";
 import { LiveBadge } from "@/features/feature-2/components/live-badge";
+import { OrderRadar } from "@/features/feature-2/components/order-radar";
 import { StatusPill, VerticalPill } from "@/features/feature-2/components/status-pill";
 import { useLiveSync } from "@/features/feature-2/hooks/use-live-sync";
+import { splitGroupLabel } from "@/features/feature-2/lib/group-label";
 import { fetchDiscovery } from "@/features/feature-2/lib/queries";
 import type {
   Actor,
@@ -22,6 +24,64 @@ import type {
 import { sweepExpiredAction } from "@/features/feature-2/server/actions";
 
 type VerticalFilter = "all" | Vertical;
+
+function FoodIcon({ className = "size-6" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+      <path d="M7 2v20" />
+      <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+    </svg>
+  );
+}
+
+function BagIcon({ className = "size-6" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+      <path d="M3 6h18" />
+      <path d="M16 10a4 4 0 0 1-8 0" />
+    </svg>
+  );
+}
+
+function RefreshIcon({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+      <path d="M8 16H3v5" />
+    </svg>
+  );
+}
 
 export function Discovery({ actor }: { actor: Actor }) {
   const [entries, setEntries] = useState<DiscoveryEntry[]>([]);
@@ -88,71 +148,96 @@ export function Discovery({ actor }: { actor: Actor }) {
     [entries, storeId],
   );
 
+  const totalMembers = useMemo(
+    () => visible.reduce((sum, entry) => sum + entry.memberCount, 0),
+    [visible],
+  );
+
   return (
-    <div className="space-y-4">
-      <FeatureHeader
-        actor={actor}
-        title="Campus group orders"
-        subtitle="Find an order on your campus, add your items, and split delivery. No link needed."
-        actions={
-          <>
-            <Link
-              href="/group-orders/new"
-              className={buttonStyles("primary", "md")}
-            >
-              + Start a group order
-            </Link>
+    <div className="space-y-6">
+      {/* Header row */}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+              Group Orders
+            </h1>
             <LiveBadge mode={live.mode} onRetry={live.retry} />
-          </>
-        }
-      />
+          </div>
+          <p className="text-sm text-muted">
+            Spot live carts on {actor.campusName}, hop in, and split the
+            delivery fee automatically.
+          </p>
+        </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" onClick={() => void load()} disabled={loading}>
-          Refresh
-        </Button>
-        <span className="text-xs text-muted">
-          {visible.length} active order{visible.length === 1 ? "" : "s"} ·{" "}
-          {actor.campusName}
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        {(["all", "food", "instamart"] as const).map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={vertical === option}
-            onClick={() => {
-              setVertical(option);
-              setStoreId("all");
-            }}
-            className={
-              vertical === option
-                ? "rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
-                : "rounded-pill border border-border bg-surface-raised px-3 py-1.5 text-xs font-semibold text-muted hover:border-primary/40"
-            }
-          >
-            {option === "all"
-              ? "All"
-              : option === "food"
-                ? "Food"
-                : "Instamart"}
-          </button>
-        ))}
-        <select
-          aria-label="Filter by store"
-          value={storeId}
-          onChange={(event) => setStoreId(event.target.value)}
-          className="min-h-9 rounded-pill border border-border bg-surface-raised px-3 text-xs font-medium"
+        <Link
+          href="/group-orders/new"
+          className={buttonStyles("primary", "md")}
         >
-          <option value="all">All stores</option>
-          {storeOptions.map((store) => (
-            <option key={store.id} value={store.id}>
-              {store.name}
-            </option>
+          + Start a group order
+        </Link>
+      </header>
+
+      {/* Interactive Campus Radar Scanner */}
+      <OrderRadar entries={visible} campusName={actor.campusName} />
+
+      {/* Filters & quick stats */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {(["all", "food", "instamart"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={vertical === option}
+              onClick={() => {
+                setVertical(option);
+                setStoreId("all");
+              }}
+              className={cn(
+                "min-h-9 rounded-pill px-4 py-1.5 text-xs font-bold transition-colors",
+                vertical === option
+                  ? "bg-primary text-white shadow-sm"
+                  : "border border-border bg-surface-raised text-muted hover:border-primary/40 hover:text-ink",
+              )}
+            >
+              {option === "all"
+                ? "All orders"
+                : option === "food"
+                  ? "Food"
+                  : "Instamart"}
+            </button>
           ))}
-        </select>
+
+          <select
+            aria-label="Filter by store"
+            value={storeId}
+            onChange={(event) => setStoreId(event.target.value)}
+            className="min-h-9 rounded-pill border border-border bg-surface-raised px-3.5 text-xs font-semibold text-ink outline-none focus:border-primary"
+          >
+            <option value="all">All stores</option>
+            {storeOptions.map((store) => (
+              <option key={store.id} value={store.id}>
+                {store.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-medium text-muted">
+            {visible.length} active · {totalMembers} student
+            {totalMembers === 1 ? "" : "s"}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            <RefreshIcon className={cn("size-3.5", loading && "animate-spin")} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {error ? (
@@ -168,9 +253,9 @@ export function Discovery({ actor }: { actor: Actor }) {
       ) : null}
 
       {loading && entries.length === 0 ? (
-        <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-48 w-full" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-52 w-full rounded-2xl" />
           ))}
         </div>
       ) : null}
@@ -178,7 +263,7 @@ export function Discovery({ actor }: { actor: Actor }) {
       {!loading && !error && visible.length === 0 ? (
         <EmptyState
           title="No active orders on this campus yet"
-          description="Start one and other students will discover it here without a shared link."
+          description="Start the first one — it will light up on the radar above so nearby students can join without a link."
           action={
             <Link href="/group-orders/new" className={buttonStyles("primary", "md")}>
               Create the first order
@@ -187,11 +272,13 @@ export function Discovery({ actor }: { actor: Actor }) {
         />
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-4">
-        {visible.map((entry) => (
-          <OrderCard key={entry.order.id} entry={entry} />
-        ))}
-      </div>
+      {visible.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {visible.map((entry) => (
+            <OrderCard key={entry.order.id} entry={entry} />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -205,79 +292,89 @@ function OrderCard({ entry }: { entry: DiscoveryEntry }) {
     hostName,
   } = entry;
   const isOpen = order.status === "OPEN";
+  const isFood = order.vertical === "food";
+  const { groupName, location } = splitGroupLabel(
+    order.delivery_location,
+    order.store_name,
+  );
+  const estimatedSharePaise = Math.round(
+    order.delivery_fee_paise / Math.max(1, memberCount + 1),
+  );
 
   return (
-    <Card className="flex flex-col h-full overflow-hidden">
-      <div className="relative h-32 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-black/40 to-transparent z-10" />
-        <Link
-          href={`/group-orders/${order.id}`}
-          className="absolute inset-0 z-20"
-        />
-        <div className="absolute inset-0 bg-surface-raised flex items-center justify-center">
-          <span className="text-xs text-muted">No image</span>
-        </div>
-        <div className="absolute top-2 right-2 z-30">
-          <span className="text-[10px] font-bold text-white shadow-md bg-mint px-1.5 py-0.5 rounded">
-            Food
+    <Card className="flex h-full flex-col justify-between gap-4 p-5 transition-colors hover:border-primary/40">
+      <div className="space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <span
+            className={cn(
+              "grid size-11 shrink-0 place-items-center rounded-2xl",
+              isFood
+                ? "bg-primary-soft text-primary"
+                : "bg-mint-soft text-mint",
+            )}
+          >
+            {isFood ? <FoodIcon className="size-5" /> : <BagIcon className="size-5" />}
           </span>
-        </div>
-      </div>
-
-      <div className="p-3 flex flex-col gap-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             <VerticalPill vertical={order.vertical} />
             <StatusPill status={order.status} />
           </div>
-          <span className="text-xs text-muted ml-auto">
-            Host · {hostName}
-          </span>
         </div>
 
-        <h3 className="text-sm font-semibold text-ink leading-tight truncate">
-          {order.store_name}
-        </h3>
-        <p className="text-[10px] text-muted truncate">
-          {order.delivery_location}
-        </p>
-
-        <div className="flex items-baseline gap-2">
-          <span className="text-xs text-muted">
-            {memberCount} member{memberCount === 1 ? "" : "s"} ·
-          </span>
-          <span className="text-xs font-semibold">
-            {itemCount} item{itemCount === 1 ? "" : "s"}
-          </span>
-          <span className="ml-auto text-xs font-semibold text-ink">
-            {formatPaise(subtotalPaise)}
-          </span>
+        <div className="space-y-1">
+          <h3 className="truncate text-base font-bold text-ink">
+            {groupName || order.store_name}
+          </h3>
+          {groupName ? (
+            <p className="truncate text-xs font-medium text-ink/80">
+              {order.store_name}
+            </p>
+          ) : null}
+          <p className="truncate text-xs text-muted">{location}</p>
+          <p className="text-xs text-muted">
+            Hosted by <span className="font-semibold text-ink">{hostName}</span>
+          </p>
         </div>
 
-        <div className="flex items-center justify-between gap-1 mt-1">
-          <span className="text-[10px] text-muted">
-            Delivery {formatPaise(order.delivery_fee_paise)}
+        <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface p-2.5 text-center">
+          <div>
+            <p className="text-sm font-extrabold text-ink">{memberCount}</p>
+            <p className="text-[10px] text-muted">Joined</p>
+          </div>
+          <div>
+            <p className="text-sm font-extrabold text-ink">{itemCount}</p>
+            <p className="text-[10px] text-muted">Items</p>
+          </div>
+          <div>
+            <p className="text-sm font-extrabold text-mint">
+              {formatPaise(estimatedSharePaise)}
+            </p>
+            <p className="text-[10px] text-muted">Fee share</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-3 border-t border-border pt-3">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="text-muted">
+            Cart <strong className="text-ink">{formatPaise(subtotalPaise)}</strong>
           </span>
           {isOpen ? (
             <span className="inline-flex items-center gap-1">
-              <span className="text-[10px] text-muted">Closes in</span>
-              <Timer closesAt={order.closes_at} className="text-[10px]" />
+              <span className="text-muted">Closes in</span>
+              <Timer closesAt={order.closes_at} className="font-bold text-ink" />
             </span>
           ) : (
-            <span className="text-[10px] font-semibold text-primary-strong">
-              Locked
-            </span>
+            <span className="font-semibold text-primary-strong">Locked</span>
           )}
         </div>
 
-        <div className="mt-2 pt-2 border-t border-border">
-          <Link
-            href={`/group-orders/${order.id}`}
-            className={buttonStyles("secondary", "sm", "w-full")}
-          >
-            Open shared cart →
-          </Link>
-        </div>
+        <Link
+          href={`/group-orders/${order.id}`}
+          className={buttonStyles("primary", "sm", "w-full")}
+        >
+          {isOpen ? "Join shared cart" : "View order"}
+        </Link>
       </div>
     </Card>
   );

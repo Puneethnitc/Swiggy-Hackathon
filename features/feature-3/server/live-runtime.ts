@@ -33,7 +33,7 @@ export function checkLiveRuntime(): RuntimeCheck {
     ok: false,
     missing,
     message:
-      "NutriMate is live-only and cannot start until the runtime is configured. Set the missing values in .env.local and restart the server. No mock or demo catalog is used.",
+      "Nutri is live-only and cannot start until the runtime is configured. Set the missing values in .env.local and restart the server. No mock or demo catalog is used.",
   };
 }
 

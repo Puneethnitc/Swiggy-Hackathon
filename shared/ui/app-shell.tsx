@@ -14,11 +14,9 @@ const NAV_ITEMS: NavItem[] = [
     href: feature.path,
     label: feature.label,
     icon:
-      feature.id === "feature-1"
-        ? ("scan" as const)
-        : feature.id === "feature-2"
-          ? ("users" as const)
-          : ("spark" as const),
+      feature.id === "feature-2"
+        ? ("users" as const)
+        : ("spark" as const),
   })),
 ];
 
@@ -46,7 +44,7 @@ export function AppShell({
                 Swiggy Campus
               </span>
               <span className="block truncate text-[11px] text-muted">
-                {DEMO_CAMPUS.name}
+                {profile?.collegeName || DEMO_CAMPUS.name}
               </span>
             </span>
           </Link>

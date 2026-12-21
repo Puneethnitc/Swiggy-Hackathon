@@ -95,7 +95,7 @@ export function calculateTargets(
   if (!hasBody || under18) {
     if (under18) {
       notes.push(
-        "For users under 18, NutriMate shows general healthy-eating guidance instead of calorie-deficit targets.",
+        "For users under 18, Nutri shows general healthy-eating guidance instead of calorie-deficit targets.",
       );
     } else {
       notes.push(

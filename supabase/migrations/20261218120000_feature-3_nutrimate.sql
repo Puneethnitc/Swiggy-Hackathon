@@ -1,5 +1,5 @@
 -- =============================================================================
--- Feature 3 — Swiggy NutriMate additive schema
+-- Feature 3 — Swiggy Nutri additive schema
 -- All personal rows are user-scoped and protected by auth.uid() RLS.
 -- Money is integer paise. Timestamps are UTC (timestamptz).
 -- =============================================================================
@@ -96,7 +96,7 @@ create index if not exists feature3_meal_items_log_idx
 create table if not exists public.feature3_threads (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
-  title text not null default 'NutriMate chat',
+  title text not null default 'Nutri chat',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

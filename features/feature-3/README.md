@@ -1,9 +1,9 @@
-# Feature 3 — Swiggy NutriMate
+# Feature 3 — Swiggy Nutri
 
 Personal food memory, estimated nutrition targets, paise budgets, and a guarded
 two-stage food assistant backed by **live** Swiggy MCP and NVIDIA NIM data.
 Feature code lives entirely in `features/feature-3/**`; the only shared edit is
-the Feature 3 registry entry (`label: "NutriMate"`, `path: "/nutrimate"`,
+the Feature 3 registry entry (`label: "Nutri"`, `path: "/nutri"`,
 `status: "ready"`).
 
 ## Live-only contract
@@ -17,10 +17,13 @@ the Feature 3 registry entry (`label: "NutriMate"`, `path: "/nutrimate"`,
   already-saved diary data stays readable and no fake parse or recommendation is
   invented.
 - Swiggy errors (including 429/timeout after shared retry) produce an honest
-  retry state. No live results means NutriMate says so and suggests relaxing the
+  retry state. No live results means Nutri says so and suggests relaxing the
   query/budget.
-- No orders are placed, no tables booked, no payments collected, and no Swiggy
-  order history is imported in this version.
+- Add to cart for Food and Instamart recommendations is the only Swiggy mutation:
+  it requires an explicit confirmation dialog, reads the current live cart, merges
+  or refuses safely, and displays only the returned live cart response. No orders
+  are placed, no tables booked, no payments collected, and no Swiggy order
+  history is imported in this version.
 
 ## Environment
 
@@ -49,24 +52,24 @@ Never commit keys or put `Bearer` in environment variables.
 
 1. Start local Supabase (if using the local stack) and apply migrations.
    The Feature 3 migration is additive:
-   `supabase/migrations/20261218120000_feature-3_nutrimate.sql`.
+   `supabase/migrations/20261218120000_feature-3_nutri.sql`.
    With a fresh local stack: `npx supabase db reset`. To apply only this
    migration to an already-running local database:
-   `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261218120000_feature-3_nutrimate.sql`.
-2. Run the app: `npm run dev` and open `/nutrimate`.
+   `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261218120000_feature-3_nutri.sql`.
+2. Run the app: `npm run dev` and open `/nutri`.
 3. Sign in with Campus Pass if prompted. The feature resolves the Campus Pass
    email to a local Supabase profile using a feature-local resolver (same
    pattern as Feature 2, no cross-feature imports).
-4. Create your NutriMate profile and press **Save profile & targets**.
+4. Create your Nutri profile and press **Save profile & targets**.
 5. Press **Connect Swiggy** and complete the shared OAuth flow.
 
 ### OAuth route note
 
-NutriMate reuses the shared `/api/auth/swiggy/connect` and
+Nutri reuses the shared `/api/auth/swiggy/connect` and
 `/api/auth/swiggy/callback` routes. The shared callback currently redirects to
 `/group-orders/new?swiggy=connected` and does not support `returnTo`. This is
-allowed by the contract (`returnTo` optional), so NutriMate relies on the shared
-HTTP-only `swiggy_tokens` cookie (path `/`) and asks you to open NutriMate again
+allowed by the contract (`returnTo` optional), so Nutri relies on the shared
+HTTP-only `swiggy_tokens` cookie (path `/`) and asks you to open Nutri again
 from the app navigation after connecting. Expired tokens are refreshed by the
 shared resolver; revoked/unrefreshable tokens show **Reconnect Swiggy**.
 
@@ -91,9 +94,12 @@ With live environment values and a real Swiggy authorization:
    refusal with no NIM/Swiggy tool calls.
 8. Optionally use **Add to diary** on a Food recommendation, confirm the
    dialog, and verify the estimated item appears in Today.
-9. Check Today, History (weekly summary/export/delete), Profile (**Delete my
-   NutriMate data**), and in-app reminders (opt-in, quiet hours, daily cap,
-   dedupe).
+9. Use **Add to cart** on a Food or Instamart recommendation, confirm the dialog,
+   and verify the card shows the returned live cart quantity and totals. A live
+   Food cart from another restaurant should be refused rather than replaced.
+10. Check Today, History (weekly summary/export/delete), Profile (**Delete my
+    Nutri data**), and in-app reminders (opt-in, quiet hours, daily cap,
+    dedupe).
 
 ### What cannot be verified without credentials
 
@@ -121,7 +127,7 @@ results as proof.
 
 Feature tests cover deterministic target calculation, nutrition/composition
 arithmetic, paise budget arithmetic, deterministic ranking, effective-diet
-filtering, food-only guardrails, proactive rule
+filtering, live cart merge/refusal safety, food-only guardrails, proactive rule
 deduplication/opt-in/quiet-hours/cap, profile validation consent rules, and the
 live-only runtime guard. Mobile layout is checked at 390px width via headless
 Chromium (`document.documentElement.scrollWidth <= 390` and screenshot review).
@@ -141,7 +147,8 @@ Chromium (`document.documentElement.scrollWidth <= 390` and screenshot review).
 | Photo uploads | Photos are compressed in the browser to fit the server-action body limit (root Next config is frozen). Photos are sent to NIM for analysis and are not stored as files; only a SHA-256 fingerprint is saved when the user opts in. Low-confidence previews require explicit review confirmation before saving. |
 | Notifications | Pure rule engine in `lib/proactive.ts`; server persistence filters by opt-in, IST quiet hours (including overnight wrap), daily cap, and `unique (user_id, dedupe_key)`. In-app only; no push/email. Rules are evaluated when state loads (Today/profile/meal changes) and after assistant turns. Proactive **live-offer notifications are not enabled in this version**: `server/notifications.ts` does not supply a fresh live offer, and `freshLiveOffer` in `lib/proactive.ts` is future work only. |
 | Add recommended meal | Food cards with a nutrition estimate offer **Add to diary** after an explicit confirmation dialog. The server action reads the stored live recommendation row (not client-supplied nutrition) and saves a single item; logged spend uses item price only. |
-| Delete / export data | Profile has **Delete my NutriMate data** with confirmation, deleting only this feature's user-scoped rows. History exports a JSON diary download. |
-| Features out of scope | No order placement, table booking, payment collection, or order-history import; no direct browser calls to Swiggy MCP or NIM; no Feature 1/2 imports; no new dependencies. |
-| Root registry test | `tests/registry.test.ts` now expects `/nutrimate`, `status: "ready"`, and label `NutriMate`. It keeps the stub render assertions for Features 1 and 2, while Feature 3 is checked as a loadable client entry whose state loads after mount rather than as immediate SSR content. |
+| Add to cart | Live Food/Instamart cards with cart identifiers from the stored recommendation offer **Add to cart** after an explicit confirmation dialog. The server action validates the actor and recommendation row, reads the current live cart, merges the item (Food refuses a cart from another restaurant instead of replacing it), and shows only the live cart response quantity and totals. No order or payment is placed. The confirmation copy explains it changes the real Swiggy cart. |
+| Delete / export data | Profile has **Delete my Nutri data** with confirmation, deleting only this feature's user-scoped rows. History exports a JSON diary download. |
+| Features out of scope | No order placement, table booking, payment collection, or order-history import (add-to-cart only); no direct browser calls to Swiggy MCP or NIM; no Feature 1/2 imports; no new dependencies. |
+| Root registry test | `tests/registry.test.ts` now expects `/nutri`, `status: "ready"`, and label `Nutri`. It keeps the stub render assertions for Features 1 and 2, while Feature 3 is checked as a loadable client entry whose state loads after mount rather than as immediate SSR content. |
 | Error handling | Intentional `Feature3Error` messages are shown to the user. Unknown server errors are logged server-side with token/secret redaction and return a generic user-facing message; raw Supabase/internal errors are not sent to the browser. |

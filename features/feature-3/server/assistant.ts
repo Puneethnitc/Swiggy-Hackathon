@@ -60,7 +60,7 @@ async function ensureThread(userId: string): Promise<string> {
   if (existing) return asString(asRecord(existing).id);
   const { data: created, error: createError } = await db
     .from("feature3_threads")
-    .insert({ user_id: userId, title: "NutriMate chat" })
+    .insert({ user_id: userId, title: "Nutri chat" })
     .select("id")
     .single();
   if (createError || !created) {
@@ -177,6 +177,8 @@ async function persistRecommendations(
         cuisines: card.cuisines,
         distanceKm: card.distanceKm,
         rating: card.rating,
+        imageUrl: card.imageUrl,
+        cart: card.cart,
         fetchedAt: card.fetchedAt,
         allergenWarning: card.allergenWarning,
         vertical: card.vertical,
@@ -291,12 +293,12 @@ async function planTurn(input: {
     if (error instanceof NimError) {
       throw new Feature3Error(
         "NIM_UNAVAILABLE",
-        `NVIDIA NIM could not plan this request (${error.message}). Your saved diary is unchanged; try again shortly.`,
+        "Nutri couldn't understand that just now. Your saved diary is unchanged; try again shortly.",
       );
     }
     throw new Feature3Error(
       "NIM_UNAVAILABLE",
-      "The assistant planner failed. Your saved diary is unchanged; try again shortly.",
+      "Nutri couldn't understand that just now. Your saved diary is unchanged; try again shortly.",
     );
   }
 }
@@ -371,8 +373,8 @@ export async function runAssistantTurn(input: {
     return finish({
       intent: plan.intent,
       reply:
-        "I cannot place orders, book tables, collect payments, or import Swiggy order history in this version of NutriMate. I can still help you log meals, track your budget, and suggest live Food, Instamart, or Dineout options.",
-      notice: "Ordering, booking, payments, and order-history import are intentionally not enabled.",
+        "I can help you choose what to eat and add items to your Swiggy cart, but you'll check out in Swiggy yourself. I can also help with your meals, budget, and recommendations.",
+      notice: "Nutri doesn't place orders, collect payment, or book tables.",
     });
   }
   if (plan.intent === "log_meal") {
@@ -409,8 +411,8 @@ export async function runAssistantTurn(input: {
       swiggy.status === "reconnect" ? "Reconnect Swiggy" : "Connect Swiggy";
     return finish({
       intent: plan.intent,
-      reply: `${swiggy.message ?? "Swiggy is not connected."} ${action} to get live recommendations. No mock or invented options are shown.`,
-      notice: `${action} is required for live Swiggy results.`,
+      reply: `${swiggy.message ?? "Swiggy isn't connected."} ${action} to see current options.`,
+      notice: `${action} to see current Swiggy options.`,
     });
   }
 
@@ -435,8 +437,8 @@ export async function runAssistantTurn(input: {
         if (result.notice) notices.push(result.notice);
         summaries.push(
           result.cards.length > 0
-            ? `${serviceLabel(vertical)}: ${result.cards.length} live option${result.cards.length === 1 ? "" : "s"} (fetched ${formatIstTime(result.fetchedAt)} IST). Prices shown are item prices, not final payable — delivery, taxes, handling, and offers are not included unless a live cart returns them.`
-            : `${serviceLabel(vertical)}: no matching live options.`,
+            ? `Here ${result.cards.length === 1 ? "is" : "are"} ${result.cards.length} tasty ${result.cards.length === 1 ? "option" : "options"} that fit your goals and budget:`
+            : `I couldn't find any food delivery matches right now — try a broader search or slightly higher budget.`,
         );
       } else if (vertical === "instamart") {
         const result = await fetchInstamartRecommendations({
@@ -453,8 +455,8 @@ export async function runAssistantTurn(input: {
         if (result.notice) notices.push(result.notice);
         summaries.push(
           result.cards.length > 0
-            ? `${serviceLabel(vertical)}: ${result.cards.length} in-stock live option${result.cards.length === 1 ? "" : "s"} (fetched ${formatIstTime(result.fetchedAt)} IST). Prices shown are variant prices, not final payable — delivery, taxes, handling, and offers are not included unless a live cart returns them.`
-            : `${serviceLabel(vertical)}: no in-stock matching live options.`,
+            ? `Found ${result.cards.length} quick Instamart ${result.cards.length === 1 ? "pick" : "picks"} in stock for you:`
+            : `No matching Instamart items in stock right now — try a different snack or ingredient.`,
         );
       } else {
         const result = await fetchDineoutRecommendations({
@@ -468,8 +470,8 @@ export async function runAssistantTurn(input: {
         if (result.notice) notices.push(result.notice);
         summaries.push(
           result.cards.length > 0
-            ? `${serviceLabel(vertical)}: ${result.cards.length} live restaurant${result.cards.length === 1 ? "" : "s"} (fetched ${formatIstTime(result.fetchedAt)} IST). Only fields returned by Dineout search are shown; menus, prices, nutrition, and booking are unavailable.`
-            : `${serviceLabel(vertical)}: no matching live restaurants.`,
+            ? `Here ${result.cards.length === 1 ? "is" : "are"} ${result.cards.length} great ${result.cards.length === 1 ? "spot" : "spots"} to eat out nearby:`
+            : `I couldn't find matching Dineout spots right now — try another cuisine or area.`,
         );
       }
     }
@@ -489,8 +491,8 @@ export async function runAssistantTurn(input: {
   const notice = notices.length > 0 ? notices.join(" ") : undefined;
   const reply =
     summaries.length > 0
-      ? `${summaries.join(" ")}${notice ? ` ${notice}` : ""} Allergen information is not returned by live search; verify before eating or buying.`
-      : "No live results were returned. Try a broader query or relax the budget.";
+      ? summaries.join(" ")
+      : "I couldn't find any matches right now. Try a broader search or slightly higher budget.";
 
   return finish({
     intent: plan.intent,

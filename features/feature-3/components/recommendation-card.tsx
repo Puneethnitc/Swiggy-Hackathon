@@ -1,25 +1,144 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/shared/lib/cn";
 import { formatPaise } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
-import { formatIstTime, nextMealSlot } from "@/features/feature-3/lib/dates";
+import { nextMealSlot } from "@/features/feature-3/lib/dates";
 import type {
+  CartAddResult,
   MealSlot,
   RecommendationCard as CardData,
 } from "@/features/feature-3/lib/types";
-import { LiveDataBadge } from "@/features/feature-3/components/live-data-badge";
-import { addRecommendedMealToDiary } from "@/features/feature-3/server/actions";
+import {
+  addRecommendedItemToCart,
+  addRecommendedMealToDiary,
+} from "@/features/feature-3/server/actions";
 
-function priceLabel(card: CardData): string | null {
-  if (card.pricePaise === undefined) return null;
-  const price = formatPaise(card.pricePaise);
-  if (card.priceBasis === "item_price") return `${price} item price`;
-  if (card.priceBasis === "variant_price") {
-    return `${price} variant price${card.variantLabel ? ` · ${card.variantLabel}` : ""}`;
-  }
-  return price;
+const MEAL_SLOTS: MealSlot[] = [
+  "breakfast",
+  "lunch",
+  "dinner",
+  "snack",
+  "other",
+];
+
+function MealSlotPicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: MealSlot;
+  onChange: (slot: MealSlot) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleOutside(event: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [open]);
+
+  const label = value[0].toUpperCase() + value.slice(1);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Choose meal slot"
+        onClick={() => setOpen((current) => !current)}
+        className={cn(
+          "inline-flex h-9 min-w-[108px] items-center justify-between gap-2 rounded-pill border bg-surface-raised px-3.5 text-xs font-semibold text-ink transition-colors disabled:opacity-50",
+          open
+            ? "border-primary ring-2 ring-primary/15"
+            : "border-border hover:border-primary/40",
+        )}
+      >
+        <span>{label}</span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={cn(
+            "size-3.5 text-muted transition-transform duration-150",
+            open && "rotate-180 text-primary",
+          )}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      {open ? (
+        <ul
+          role="listbox"
+          aria-label="Meal slots"
+          className="absolute bottom-full left-0 z-40 mb-1.5 w-36 overflow-hidden rounded-2xl border border-border bg-surface-raised p-1 shadow-[0_10px_28px_rgb(28_28_28_/_0.12)]"
+        >
+          {MEAL_SLOTS.map((slot) => {
+            const selected = slot === value;
+            return (
+              <li key={slot} role="option" aria-selected={selected}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(slot);
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors",
+                    selected
+                      ? "bg-primary-soft text-primary-strong"
+                      : "text-ink hover:bg-surface",
+                  )}
+                >
+                  <span>{slot[0].toUpperCase() + slot.slice(1)}</span>
+                  {selected ? (
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="size-3.5 text-primary"
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  ) : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
 export function RecommendationCardView({
@@ -29,19 +148,29 @@ export function RecommendationCardView({
   card: CardData;
   onDiaryUpdated?: () => Promise<void> | void;
 }) {
-  const price = priceLabel(card);
   const [mealSlot, setMealSlot] = useState<MealSlot>(() => nextMealSlot());
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
-  const slotSelectId = useId();
+  const [cartAdding, setCartAdding] = useState(false);
+  const [cartResult, setCartResult] = useState<CartAddResult | null>(null);
+  const [cartError, setCartError] = useState<string | null>(null);
+  const verticalLabel =
+    card.vertical === "food"
+      ? "Food"
+      : card.vertical === "instamart"
+        ? "Instamart"
+        : "Dineout";
+  const cartAvailable =
+    card.cart !== undefined &&
+    (card.vertical === "food"
+      ? Boolean(card.cart.restaurantId && card.cart.menuItemId)
+      : card.vertical === "instamart"
+        ? Boolean(card.cart.spinId && card.cart.skuId)
+        : false);
 
   async function handleAddToDiary() {
     if (adding || added) return;
-    const confirmed = window.confirm(
-      `Add "${card.name}" to your diary as a ${mealSlot} meal? Nutrition values are estimates, and logged spend uses only the item price shown (not final payable).`,
-    );
-    if (!confirmed) return;
     setAddError(null);
     setAdding(true);
     try {
@@ -59,162 +188,257 @@ export function RecommendationCardView({
       setAdding(false);
     }
   }
-  const verticalLabel =
-    card.vertical === "food"
-      ? "Food"
-      : card.vertical === "instamart"
-        ? "Instamart"
-        : "Dineout";
+
+  async function handleAddToCart() {
+    if (cartAdding || cartResult || !cartAvailable) return;
+    if (card.vertical !== "food" && card.vertical !== "instamart") return;
+    const from =
+      card.vertical === "food" && card.restaurantName
+        ? ` from ${card.restaurantName}`
+        : "";
+    const confirmed = window.confirm(
+      `Add "${card.name}"${from} to your Swiggy ${verticalLabel} cart?`,
+    );
+    if (!confirmed) return;
+    setCartError(null);
+    setCartAdding(true);
+    try {
+      const result = await addRecommendedItemToCart({
+        vertical: card.vertical,
+        externalId: card.id,
+        quantity: 1,
+      });
+      if (!result.ok) {
+        setCartError(result.error);
+        return;
+      }
+      setCartResult(result.data);
+    } catch {
+      setCartError(
+        "Could not update your Swiggy cart. Check your connection and try again.",
+      );
+    } finally {
+      setCartAdding(false);
+    }
+  }
+
+  const canLogToDiary =
+    card.vertical === "food" &&
+    card.nutritionEstimate.source !== "unavailable";
 
   return (
-    <Card className="min-w-0 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <LiveDataBadge tone="mint">{verticalLabel} · live</LiveDataBadge>
-            {card.isVeg === true ? (
-              <span className="rounded-pill bg-mint-soft px-2 py-0.5 text-[10px] font-semibold text-mint">
-                Veg
-              </span>
-            ) : null}
-            {card.inStock === true ? (
-              <span className="rounded-pill bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary-strong">
-                In stock
-              </span>
-            ) : null}
-          </div>
-          <h3 className="mt-2 break-words text-base font-semibold leading-snug">
-            {card.name}
-          </h3>
-          {card.restaurantName ? (
-            <p className="mt-0.5 break-words text-xs text-muted">
-              {card.restaurantName}
-            </p>
-          ) : null}
-          {card.areaName || (card.cuisines && card.cuisines.length > 0) ? (
-            <p className="mt-0.5 break-words text-xs text-muted">
-              {[card.areaName, card.cuisines?.slice(0, 3).join(", ")]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          ) : null}
-        </div>
-        {price ? (
-          <div className="shrink-0 text-right">
-            <p className="text-sm font-semibold">{price.split(" ").slice(0, 1)}</p>
-            <p className="text-[10px] text-muted">
-              {card.priceBasis === "item_price"
-                ? "item price only"
-                : "variant price only"}
-            </p>
-          </div>
-        ) : (
-          <span className="text-[11px] text-muted">Price not returned</span>
-        )}
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-        {card.rating ? <span>★ {card.rating}</span> : null}
-        {card.etaMinutes ? <span>{card.etaMinutes} min ETA</span> : null}
-        {card.distanceKm !== undefined && card.distanceKm > 0 ? (
-          <span>{card.distanceKm} km</span>
-        ) : null}
-        <span>Fetched {formatIstTime(card.fetchedAt)} IST</span>
-      </div>
-
-      {card.why.length > 0 ? (
-        <ul className="mt-3 space-y-1 text-xs leading-relaxed text-ink">
-          {card.why.map((reason, index) => (
-            <li key={index} className="flex gap-1.5">
-              <span aria-hidden className="text-primary">
-                •
-              </span>
-              <span className="min-w-0 break-words">{reason}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <div className="mt-3 rounded-xl bg-surface p-2.5 text-xs">
-        <p className="font-semibold text-ink">Nutrition estimate</p>
-        {card.nutritionEstimate.source === "unavailable" ? (
-          <p className="mt-1 leading-relaxed text-muted">
-            {card.nutritionEstimate.note}
-          </p>
-        ) : (
-          <>
-            <p className="mt-1 font-medium">
-              {card.nutritionEstimate.calories ?? "—"} kcal ·{" "}
-              {card.nutritionEstimate.proteinG ?? "—"} g protein ·{" "}
-              {card.nutritionEstimate.carbsG ?? "—"} g carbs ·{" "}
-              {card.nutritionEstimate.fatG ?? "—"} g fat
-            </p>
-            <p className="mt-1 leading-relaxed text-muted">
-              {card.nutritionEstimate.note}
-            </p>
-          </>
-        )}
-      </div>
-
-      <p className="mt-2 break-words rounded-xl border border-warning/25 bg-warning/10 p-2.5 text-[11px] leading-relaxed text-ink">
-        ⚠ {card.allergenWarning}
-      </p>
-
-      {card.vertical === "food" ? (
-        <div className="mt-3 rounded-xl border border-border bg-surface p-2.5">
-          <div className="flex flex-wrap items-end gap-2">
-            <label htmlFor={slotSelectId} className="text-xs">
-              <span className="mb-1 block font-medium">Add to diary as</span>
-              <select
-                id={slotSelectId}
-                value={mealSlot}
-                onChange={(event) =>
-                  setMealSlot(event.target.value as MealSlot)
-                }
-                disabled={adding || added}
-                className="min-h-9 rounded-lg border border-border bg-surface-raised px-2 text-xs outline-none focus:border-primary"
+    <Card className="flex h-full min-w-0 flex-col justify-between gap-3 p-3.5 transition-colors hover:border-primary/35">
+      <div className="space-y-2.5">
+        {/* Top row: dish photo + details + price */}
+        <div className="flex items-start gap-3">
+          {card.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={card.imageUrl}
+              alt={card.name}
+              loading="lazy"
+              className="size-16 shrink-0 rounded-xl bg-surface object-cover ring-1 ring-border"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="grid size-16 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary ring-1 ring-border"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="size-6"
               >
-                {(["breakfast", "lunch", "dinner", "snack", "other"] as MealSlot[]).map(
-                  (slot) => (
-                    <option key={slot} value={slot}>
-                      {slot[0].toUpperCase() + slot.slice(1)}
-                    </option>
-                  ),
-                )}
-              </select>
-            </label>
-            {card.nutritionEstimate.source !== "unavailable" ? (
+                <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+                <path d="M7 2v20" />
+                <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+              </svg>
+            </div>
+          )}
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  {card.isVeg === true ? (
+                    <span
+                      title="Vegetarian"
+                      className="inline-flex size-3.5 shrink-0 items-center justify-center rounded border border-mint p-[2px]"
+                    >
+                      <span className="size-1.5 rounded-full bg-mint" />
+                    </span>
+                  ) : null}
+                  <h3 className="truncate text-sm font-bold text-ink">
+                    {card.name}
+                  </h3>
+                </div>
+
+                {card.restaurantName ? (
+                  <p className="mt-0.5 truncate text-xs text-muted">
+                    {card.restaurantName}
+                  </p>
+                ) : null}
+
+                {card.areaName || (card.cuisines && card.cuisines.length > 0) ? (
+                  <p className="mt-0.5 truncate text-[11px] text-muted">
+                    {[card.areaName, card.cuisines?.slice(0, 2).join(", ")]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                ) : null}
+              </div>
+
+              {card.pricePaise !== undefined ? (
+                <p className="shrink-0 text-sm font-extrabold text-ink">
+                  {formatPaise(card.pricePaise)}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
+              {card.rating ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-ink">
+                  <span className="inline-flex size-3 items-center justify-center rounded-full bg-mint text-[8px] text-white">
+                    ★
+                  </span>
+                  {card.rating}
+                </span>
+              ) : null}
+              {card.etaMinutes ? <span>{card.etaMinutes} min</span> : null}
+              {card.distanceKm !== undefined && card.distanceKm > 0 ? (
+                <span>{card.distanceKm} km</span>
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        {/* Compact macro pill strip */}
+        {card.nutritionEstimate.source !== "unavailable" ? (
+          <div className="flex flex-wrap items-center gap-1 text-[10px] font-semibold">
+            <span className="rounded-pill bg-surface px-2 py-0.5 text-ink ring-1 ring-border">
+              ~{card.nutritionEstimate.calories ?? "—"} kcal
+            </span>
+            <span className="rounded-pill bg-mint-soft px-2 py-0.5 text-mint">
+              {card.nutritionEstimate.proteinG ?? "—"}g P
+            </span>
+            <span className="rounded-pill bg-primary-soft px-2 py-0.5 text-primary-strong">
+              {card.nutritionEstimate.carbsG ?? "—"}g C
+            </span>
+            <span className="rounded-pill bg-warning/10 px-2 py-0.5 text-warning">
+              {card.nutritionEstimate.fatG ?? "—"}g F
+            </span>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="space-y-2">
+
+      {/* Unified action bar */}
+      {canLogToDiary || cartAvailable ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          {canLogToDiary ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <MealSlotPicker
+                value={mealSlot}
+                onChange={setMealSlot}
+                disabled={adding || added}
+              />
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => void handleAddToDiary()}
                 disabled={adding || added}
               >
-                {adding ? "Adding…" : added ? "Added to diary" : "Add to diary"}
+                {adding ? "Saving…" : added ? "Logged" : "Log meal"}
               </Button>
-            ) : (
-              <span className="text-[11px] leading-relaxed text-muted">
-                No nutrition estimate for this item; use Log Meal to add it
-                manually.
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-[10px] leading-relaxed text-muted">
-            Nothing is added until you confirm. Logged spend uses the item price
-            shown only, not final payable.
-          </p>
-          {addError ? (
-            <p role="alert" className="mt-2 text-xs font-medium text-danger">
-              {addError}
-            </p>
-          ) : null}
-          {added ? (
-            <p role="status" className="mt-2 text-xs font-medium text-mint">
-              Added as a {mealSlot} meal. Open Today to see updated totals.
-            </p>
+            </div>
+          ) : (
+            <span />
+          )}
+
+          {cartAvailable ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void handleAddToCart()}
+              disabled={cartAdding || cartResult !== null}
+            >
+              {cartAdding
+                ? "Adding…"
+                : cartResult
+                  ? "In Swiggy cart"
+                  : "Add to cart"}
+            </Button>
           ) : null}
         </div>
       ) : null}
+
+      {addError ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-ink"
+        >
+          <span aria-hidden="true" className="mt-0.5 shrink-0 text-warning">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="size-3.5">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">{addError}</span>
+          <button
+            type="button"
+            aria-label="Dismiss message"
+            onClick={() => setAddError(null)}
+            className="shrink-0 text-muted hover:text-ink"
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
+      {added ? (
+        <p role="status" className="rounded-xl bg-mint-soft px-3 py-2 text-xs font-medium text-mint">
+          Logged to your {mealSlot} diary.
+        </p>
+      ) : null}
+      {cartError ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-ink"
+        >
+          <span aria-hidden="true" className="mt-0.5 shrink-0 text-warning">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="size-3.5">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">{cartError}</span>
+          <button
+            type="button"
+            aria-label="Dismiss message"
+            onClick={() => setCartError(null)}
+            className="shrink-0 text-muted hover:text-ink"
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
+      {cartResult ? (
+        <p
+          role="status"
+          className="rounded-xl bg-mint-soft px-3 py-2 text-xs font-medium text-mint"
+        >
+          Added to your Swiggy cart ({cartResult.totalItems} item
+          {cartResult.totalItems === 1 ? "" : "s"}, total{" "}
+          {formatPaise(cartResult.totalPaise)}).
+        </p>
+      ) : null}
+      </div>
     </Card>
   );
 }

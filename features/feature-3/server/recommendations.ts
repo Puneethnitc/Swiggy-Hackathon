@@ -160,11 +160,19 @@ export async function fetchFoodRecommendations(input: {
         ? entry.dish.restaurantRating
         : undefined,
     isVeg: entry.dish.isVeg,
+    imageUrl: entry.dish.imageUrl,
     description: entry.dish.description,
     why: entry.reasons,
     fetchedAt,
     nutritionEstimate: entry.nutrition,
     allergenWarning: allergenWarningFor("food"),
+    cart:
+      entry.dish.restaurantId && entry.dish.id
+        ? {
+            restaurantId: entry.dish.restaurantId,
+            menuItemId: entry.dish.id,
+          }
+        : undefined,
     live: true,
     score: entry.score,
   }));
@@ -245,11 +253,19 @@ export async function fetchInstamartRecommendations(input: {
     pricePaise: entry.variant.pricePaise,
     priceBasis: "variant_price",
     variantLabel: entry.variant.label,
+    imageUrl: entry.product.imageUrl,
     inStock: true,
     why: entry.reasons,
     fetchedAt,
     nutritionEstimate: entry.nutrition,
     allergenWarning: allergenWarningFor("instamart"),
+    cart:
+      entry.variant.spinId && entry.variant.skuId
+        ? {
+            spinId: entry.variant.spinId,
+            skuId: entry.variant.skuId,
+          }
+        : undefined,
     live: true,
     score: entry.score,
   }));
@@ -360,7 +376,7 @@ export async function addFoodRecommendationToDiary(input: {
   if (!data) {
     throw new Feature3Error(
       "NOT_FOUND",
-      "That live recommendation is no longer available. Ask NutriMate again for a current option.",
+      "That live recommendation is no longer available. Ask Nutri again for a current option.",
     );
   }
   const row = asRecord(data);
@@ -426,20 +442,20 @@ export function describeMcpFailure(error: unknown): string {
   if (error instanceof McpError) {
     switch (error.code) {
       case "AUTH_REQUIRED":
-        return "Swiggy authorization is missing or expired. Connect or reconnect Swiggy, then try again.";
+        return "Connect or reconnect Swiggy, then try again.";
       case "RATE_LIMITED":
-        return "Swiggy is rate limiting requests right now. Wait a moment and try again.";
+        return "Swiggy is getting a lot of requests right now. Wait a moment and try again.";
       case "TIMEOUT":
-        return "Swiggy MCP timed out. Please try again.";
+        return "Swiggy took too long to respond. Please try again.";
       case "UNAVAILABLE":
-        return "Swiggy MCP is unavailable right now. Please try again shortly.";
+        return "Swiggy isn't responding right now. Please try again shortly.";
       case "INVALID_RESPONSE":
-        return "Swiggy returned a response NutriMate could not read. Try again.";
+        return "Swiggy returned something unexpected. Try again.";
       case "TOOL_ERROR":
-        return `Swiggy returned a tool error: ${error.message}`;
+        return "Swiggy couldn't complete that request. Try again.";
       default:
-        return "Swiggy MCP request failed. Please try again.";
+        return "Swiggy couldn't complete that request. Please try again.";
     }
   }
-  return "Swiggy MCP request failed. Please try again.";
+  return "Swiggy couldn't complete that request. Please try again.";
 }

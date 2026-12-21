@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
+import { NutriBot } from "@/shared/ui/nutri-bot";
 import { compressImageFile } from "@/features/feature-3/lib/image";
-import { nutritionSourceLabel } from "@/features/feature-3/lib/nutrition";
 import type {
   EstimationQuality,
   MealItem,
@@ -20,9 +21,24 @@ import {
 } from "@/features/feature-3/server/actions";
 
 const inputClass =
-  "min-h-10 w-full min-w-0 rounded-xl border border-border bg-surface-raised px-2.5 text-sm outline-none focus:border-primary";
+  "min-h-10 w-full min-w-0 rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary";
 const smallInputClass =
-  "min-h-9 w-full min-w-0 rounded-lg border border-border bg-surface-raised px-2 text-xs outline-none focus:border-primary";
+  "min-h-9 w-full min-w-0 rounded-lg border border-border bg-surface-raised px-2.5 text-xs outline-none focus:border-primary";
+
+const EXAMPLE_MEALS = [
+  "2 idlis, 1 bowl sambar & filter coffee",
+  "Chicken biryani & raita",
+  "Paneer roll & masala chai",
+  "2 boiled eggs, toast & banana",
+] as const;
+
+const MEAL_SLOTS: MealSlot[] = [
+  "breakfast",
+  "lunch",
+  "dinner",
+  "snack",
+  "other",
+];
 
 function rupeesToPaise(value: string): number {
   const parsed = Number(value);
@@ -32,8 +48,8 @@ function rupeesToPaise(value: string): number {
 
 function qualityLabel(quality: EstimationQuality): string {
   if (quality === "high") return "High confidence";
-  if (quality === "medium") return "Medium confidence";
-  return "Low confidence — review";
+  if (quality === "medium") return "Estimated";
+  return "Please review";
 }
 
 function qualityFromPreview(preview: MealPreview): EstimationQuality {
@@ -52,6 +68,34 @@ function qualityFromPreview(preview: MealPreview): EstimationQuality {
 function localDateTimeValue(date: Date): string {
   const offset = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function TextIcon({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M17 6.1H3" />
+      <path d="M21 12.1H3" />
+      <path d="M15.1 18H3" />
+    </svg>
+  );
+}
+
+function CameraIcon({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+      <circle cx="12" cy="13" r="3" />
+    </svg>
+  );
+}
+
+function EditIcon({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  );
 }
 
 export function MealComposer({
@@ -81,16 +125,16 @@ export function MealComposer({
     setLowConfidenceReviewed(false);
   }
 
-  async function handleTextParse() {
+  async function handleTextParse(inputText = text) {
     setError(null);
     setSuccess(null);
-    if (text.trim().length < 2) {
+    if (inputText.trim().length < 2) {
       setError("Describe what you ate in at least a couple of words.");
       return;
     }
     setParsing(true);
     try {
-      const result = await parseTextMeal({ text });
+      const result = await parseTextMeal({ text: inputText });
       if (!result.ok) {
         setError(result.error);
         return;
@@ -98,7 +142,6 @@ export function MealComposer({
       setPreview(result.data);
       setLowConfidenceReviewed(false);
       setSpendRupees("0");
-      setSuccess("Preview ready. Edit anything before saving.");
     } finally {
       setParsing(false);
     }
@@ -119,11 +162,6 @@ export function MealComposer({
       setPreview(result.data);
       setLowConfidenceReviewed(false);
       setSpendRupees("0");
-      setSuccess(
-        result.data.lowConfidence
-          ? "Photo preview ready with low confidence. Confirm or correct every item before saving."
-          : "Photo preview ready. Edit anything before saving.",
-      );
     } catch (photoError) {
       setError(
         photoError instanceof Error
@@ -158,7 +196,11 @@ export function MealComposer({
     setSuccess(null);
   }
 
-  function updateItem(index: number, patch: Partial<MealItem>, markUserEdited = false) {
+  function updateItem(
+    index: number,
+    patch: Partial<MealItem>,
+    markUserEdited = false,
+  ) {
     setPreview((current) => {
       if (!current) return current;
       const items = current.items.map((item, itemIndex) =>
@@ -226,9 +268,7 @@ export function MealComposer({
       return;
     }
     if (preview.lowConfidence && !lowConfidenceReviewed) {
-      setError(
-        "This preview is low confidence. Review and confirm it before saving.",
-      );
+      setError("Please review and check the confirmation box before saving.");
       return;
     }
     setSaving(true);
@@ -278,78 +318,166 @@ export function MealComposer({
   }
 
   const quality = preview ? qualityFromPreview(preview) : null;
+  const totals = preview
+    ? preview.items.reduce(
+        (acc, item) => ({
+          calories: acc.calories + Math.max(0, item.calories),
+          proteinG: acc.proteinG + Math.max(0, item.proteinG),
+          carbsG: acc.carbsG + Math.max(0, item.carbsG),
+          fatG: acc.fatG + Math.max(0, item.fatG),
+        }),
+        { calories: 0, proteinG: 0, carbsG: 0, fatG: 0 },
+      )
+    : null;
 
   return (
-    <div className="space-y-4">
-      <Card className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold">Log a meal</h2>
-            <p className="mt-1 text-sm text-muted">
-              Use NVIDIA NIM to parse text or a photo, then review and edit the
-              preview. Nothing is saved until you press save.
-            </p>
-          </div>
-          <span className="rounded-pill bg-primary-soft px-2.5 py-1 text-[11px] font-semibold text-primary-strong">
-            Explicit save
-          </span>
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex items-center gap-3.5">
+        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft">
+          <NutriBot className="size-10" withFood />
         </div>
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight text-ink">
+            Log a meal
+          </h1>
+          <p className="text-sm text-muted">
+            Type what you ate, snap a photo, or enter numbers yourself.
+          </p>
+        </div>
+      </div>
 
-        <div
-          className="mt-4 inline-flex rounded-pill border border-border bg-surface p-1"
-          role="tablist"
-          aria-label="Meal logging method"
-        >
-          {(
-            [
-              ["text", "Describe"],
-              ["photo", "Photo"],
-              ["manual", "Manual"],
-            ] as const
-          ).map(([key, label]) => (
+      {/* Method selector cards */}
+      <div
+        role="tablist"
+        aria-label="Meal logging method"
+        className="grid gap-2.5 sm:grid-cols-3"
+      >
+        {(
+          [
+            {
+              key: "text",
+              label: "Describe it",
+              hint: "Type your meal in plain words",
+              Icon: TextIcon,
+            },
+            {
+              key: "photo",
+              label: "Snap a photo",
+              hint: "Upload a picture of your plate",
+              Icon: CameraIcon,
+            },
+            {
+              key: "manual",
+              label: "Enter manually",
+              hint: "Add exact macros yourself",
+              Icon: EditIcon,
+            },
+          ] as const
+        ).map(({ key, label, hint, Icon }) => {
+          const active = mode === key;
+          return (
             <button
               key={key}
               type="button"
               role="tab"
-              aria-selected={mode === key}
+              aria-selected={active}
               onClick={() => resetPreview(key)}
-              className={`rounded-pill px-3 py-1.5 text-sm font-semibold ${
-                mode === key
-                  ? "bg-primary text-white"
-                  : "text-muted hover:text-ink"
-              }`}
+              className={cn(
+                "flex items-start gap-3 rounded-2xl border p-4 text-left transition-colors",
+                active
+                  ? "border-primary bg-primary-soft/60 ring-1 ring-primary/20"
+                  : "border-border bg-surface-raised hover:border-primary/40",
+              )}
             >
-              {label}
+              <span
+                className={cn(
+                  "grid size-9 shrink-0 place-items-center rounded-xl",
+                  active
+                    ? "bg-primary text-white"
+                    : "bg-surface text-muted",
+                )}
+              >
+                <Icon className="size-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-ink">
+                  {label}
+                </span>
+                <span className="mt-0.5 block text-xs text-muted">{hint}</span>
+              </span>
             </button>
-          ))}
-        </div>
+          );
+        })}
+      </div>
 
+      {/* Active input panel */}
+      <Card className="p-5">
         {mode === "text" ? (
-          <div className="mt-3 space-y-2">
+          <div className="space-y-4">
             <label className="block text-sm">
-              <span className="mb-1 block font-medium">What did you eat?</span>
+              <span className="mb-1.5 block font-bold text-ink">
+                What did you eat?
+              </span>
               <textarea
                 value={text}
                 onChange={(event) => setText(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void handleTextParse();
+                  }
+                }}
                 rows={3}
                 maxLength={1000}
-                placeholder="e.g. 2 idlis, 1 bowl sambar and a glass of milk"
-                className="w-full min-w-0 rounded-xl border border-border bg-surface-raised p-3 text-sm outline-none focus:border-primary"
+                placeholder="e.g. 2 idlis, 1 bowl sambar and filter coffee"
+                className="w-full min-w-0 rounded-2xl border border-border bg-surface p-3.5 text-sm outline-none focus:border-primary focus:bg-surface-raised"
               />
             </label>
-            <Button
-              onClick={handleTextParse}
-              disabled={parsing || text.trim().length < 2}
-            >
-              {parsing ? "Reading your meal…" : "Preview meal"}
-            </Button>
+
+            <div className="flex flex-wrap gap-1.5">
+              {EXAMPLE_MEALS.map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  disabled={parsing}
+                  onClick={() => {
+                    setText(example);
+                    void handleTextParse(example);
+                  }}
+                  className="rounded-pill border border-border bg-surface px-3 py-1 text-xs font-medium text-muted transition-colors hover:border-primary/40 hover:text-ink disabled:opacity-60"
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                onClick={() => void handleTextParse()}
+                disabled={parsing || text.trim().length < 2}
+              >
+                {parsing ? "Estimating…" : "Preview nutrition"}
+              </Button>
+              <span className="text-xs text-muted">
+                You can edit every item before saving.
+              </span>
+            </div>
           </div>
         ) : null}
 
         {mode === "photo" ? (
-          <div className="mt-3 space-y-2">
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium">Meal photo</span>
+          <div className="space-y-3">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-surface px-6 py-10 text-center transition-colors hover:border-primary/50 hover:bg-primary-soft/30">
+              <span className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary">
+                <CameraIcon className="size-6" />
+              </span>
+              <span className="mt-3 text-sm font-bold text-ink">
+                {parsing ? "Analyzing your photo…" : "Choose a meal photo"}
+              </span>
+              <span className="mt-1 text-xs text-muted">
+                JPEG, PNG, or WebP · compressed on your device
+              </span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -357,105 +485,146 @@ export function MealComposer({
                   void handlePhotoParse(event.target.files?.[0] ?? null)
                 }
                 disabled={parsing}
-                className="block w-full min-w-0 rounded-xl border border-border bg-surface-raised p-2 text-xs file:mr-3 file:rounded-pill file:border-0 file:bg-primary file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white"
+                className="sr-only"
               />
             </label>
-            <p className="text-[11px] leading-relaxed text-muted">
-              Photos are compressed in your browser and sent only to NVIDIA NIM
-              for analysis. Low-confidence results require confirmation and
-              correction before saving.
-            </p>
           </div>
         ) : null}
 
         {mode === "manual" ? (
-          <div className="mt-3">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-bold text-ink">
+                Enter your meal directly
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                Great for packaged snacks or meals with nutrition labels.
+              </p>
+            </div>
             <Button onClick={handleManualStart} disabled={parsing}>
-              {parsing ? "Preparing…" : "Enter meal manually"}
+              {parsing ? "Preparing…" : "Start blank entry"}
             </Button>
           </div>
         ) : null}
 
         {parsing ? (
-          <p role="status" className="mt-3 text-sm text-muted">
-            Calling live NVIDIA NIM — no mock estimate is substituted if it
-            fails.
-          </p>
+          <div role="status" className="mt-4 flex items-center gap-2.5 text-sm text-muted">
+            <NutriBot className="size-8 animate-pulse" withFood={false} interactive={false} />
+            <span>Reading your meal &amp; estimating nutrition…</span>
+          </div>
         ) : null}
       </Card>
 
-      {preview ? (
-        <Card className="p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm font-medium text-danger"
+        >
+          {error}
+        </p>
+      ) : null}
+      {success ? (
+        <p
+          role="status"
+          className="rounded-xl border border-mint/25 bg-mint-soft px-4 py-3 text-sm font-medium text-mint"
+        >
+          {success}
+        </p>
+      ) : null}
+
+      {/* Editable preview card */}
+      {preview && totals ? (
+        <Card className="space-y-5 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
             <div>
-              <h3 className="text-base font-semibold">Editable preview</h3>
-              <p className="mt-1 text-xs text-muted">
-                Source:{" "}
-                {preview.source === "photo"
-                  ? "Photo"
-                  : preview.source === "text"
-                    ? "Text"
-                    : "Manual"}{" "}
-                · {quality ? qualityLabel(quality) : ""}
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-extrabold text-ink">
+                  Review &amp; save
+                </h2>
+                {quality ? (
+                  <span
+                    className={cn(
+                      "rounded-pill px-2.5 py-0.5 text-[11px] font-bold",
+                      quality === "low"
+                        ? "bg-warning/15 text-warning"
+                        : quality === "high"
+                          ? "bg-mint-soft text-mint"
+                          : "bg-primary-soft text-primary-strong",
+                    )}
+                  >
+                    {qualityLabel(quality)}
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-0.5 text-xs text-muted">
+                Adjust portions, calories, or cost before saving to your diary.
               </p>
             </div>
-            {quality ? (
-              <span
-                className={`rounded-pill px-2.5 py-1 text-[11px] font-semibold ${
-                  quality === "low"
-                    ? "bg-warning/15 text-warning"
-                    : quality === "high"
-                      ? "bg-mint-soft text-mint"
-                      : "bg-primary-soft text-primary-strong"
-                }`}
-              >
-                {qualityLabel(quality)}
+
+            {/* Live total pills */}
+            <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+              <span className="rounded-pill bg-surface px-3 py-1 text-ink ring-1 ring-border">
+                {Math.round(totals.calories)} kcal
               </span>
-            ) : null}
+              <span className="rounded-pill bg-mint-soft px-3 py-1 text-mint">
+                {Math.round(totals.proteinG * 10) / 10}g P
+              </span>
+              <span className="rounded-pill bg-primary-soft px-3 py-1 text-primary-strong">
+                {Math.round(totals.carbsG * 10) / 10}g C
+              </span>
+              <span className="rounded-pill bg-warning/10 px-3 py-1 text-warning">
+                {Math.round(totals.fatG * 10) / 10}g F
+              </span>
+            </div>
           </div>
 
           {preview.lowConfidence ? (
-            <div className="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm">
-              <p className="font-semibold">Low-confidence estimate</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
-                NIM was not confident about this meal. Edit the items below, then
-                explicitly confirm before saving.
-              </p>
-              <label className="mt-2 flex items-start gap-2 text-xs font-medium">
+            <div className="rounded-2xl border border-warning/30 bg-warning/10 p-3.5 text-sm">
+              <p className="font-bold text-ink">Double-check these estimates</p>
+              <label className="mt-2 flex items-center gap-2 text-xs font-medium text-ink">
                 <input
                   type="checkbox"
                   checked={lowConfidenceReviewed}
                   onChange={(event) =>
                     setLowConfidenceReviewed(event.target.checked)
                   }
-                  className="mt-0.5 h-4 w-4"
+                  className="size-4 accent-primary"
                 />
-                I reviewed and corrected these items.
+                I&apos;ve reviewed and adjusted anything that looked off.
               </label>
             </div>
           ) : null}
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium">Meal slot</span>
-              <select
-                value={preview.mealSlot}
-                onChange={(event) =>
-                  updatePreview({ mealSlot: event.target.value as MealSlot })
-                }
-                className={inputClass}
-              >
-                {(
-                  ["breakfast", "lunch", "dinner", "snack", "other"] as MealSlot[]
-                ).map((slot) => (
-                  <option key={slot} value={slot}>
+          {/* Meal slot pills */}
+          <div className="space-y-1.5">
+            <span className="block text-xs font-bold text-muted">
+              Meal slot
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {MEAL_SLOTS.map((slot) => {
+                const selected = preview.mealSlot === slot;
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => updatePreview({ mealSlot: slot })}
+                    className={cn(
+                      "rounded-pill px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                      selected
+                        ? "bg-primary text-white"
+                        : "border border-border bg-surface text-muted hover:border-primary/40 hover:text-ink",
+                    )}
+                  >
                     {slot[0].toUpperCase() + slot.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium">When</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block text-xs">
+              <span className="mb-1 block font-bold text-muted">When</span>
               <input
                 type="datetime-local"
                 value={consumedAtLocal}
@@ -463,8 +632,10 @@ export function MealComposer({
                 className={inputClass}
               />
             </label>
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium">Total spent (₹)</span>
+            <label className="block text-xs">
+              <span className="mb-1 block font-bold text-muted">
+                Amount spent (₹)
+              </span>
               <input
                 type="number"
                 min={0}
@@ -475,109 +646,79 @@ export function MealComposer({
                 className={inputClass}
               />
             </label>
-            <label className="flex items-end gap-2 pb-2 text-sm">
+            <label className="flex items-end gap-2 pb-2.5 text-xs font-semibold text-ink">
               <input
                 type="checkbox"
                 checked={isMessMeal}
                 onChange={(event) => setIsMessMeal(event.target.checked)}
-                className="h-4 w-4"
+                className="size-4 accent-primary"
               />
               Mess / hostel meal
             </label>
           </div>
 
-          {preview.notes ? (
-            <p className="mt-3 rounded-xl bg-surface p-3 text-xs leading-relaxed text-muted">
-              {preview.notes}
-            </p>
-          ) : null}
-
-          <div className="mt-4 space-y-3">
+          <div className="space-y-3">
             {preview.items.map((item, index) => (
               <div
                 key={index}
-                className="rounded-card border border-border bg-surface p-3"
+                className="space-y-2.5 rounded-2xl border border-border bg-surface p-3.5"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-semibold text-muted">
-                    Item {index + 1} ·{" "}
-                    {nutritionSourceLabel(item.nutritionSource)}
-                    {item.confidence !== null
-                      ? ` · confidence ${Math.round(item.confidence * 100)}%`
-                      : ""}
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-muted">
+                    Item {index + 1}
+                  </span>
                   {preview.items.length > 1 ? (
                     <button
                       type="button"
                       onClick={() => removeItem(index)}
-                      className="text-xs font-semibold text-danger"
+                      className="text-xs font-semibold text-danger hover:underline"
                     >
                       Remove
                     </button>
                   ) : null}
                 </div>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  <label className="block text-xs">
-                    <span className="mb-1 block font-medium">Name</span>
+
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <label className="block text-xs sm:col-span-2">
+                    <span className="mb-1 block font-medium text-muted">
+                      Food name
+                    </span>
                     <input
                       value={item.name}
                       onChange={(event) =>
                         updateItem(index, { name: event.target.value })
                       }
+                      placeholder="e.g. Idli"
                       className={smallInputClass}
                     />
                   </label>
                   <label className="block text-xs">
-                    <span className="mb-1 block font-medium">Portion text</span>
+                    <span className="mb-1 block font-medium text-muted">
+                      Portion
+                    </span>
                     <input
                       value={item.quantityText}
                       onChange={(event) =>
                         updateItem(index, { quantityText: event.target.value })
                       }
-                      className={smallInputClass}
-                    />
-                  </label>
-                  <label className="block text-xs">
-                    <span className="mb-1 block font-medium">Quantity</span>
-                    <input
-                      type="number"
-                      min={0.1}
-                      step="0.1"
-                      value={item.quantity}
-                      onChange={(event) =>
-                        updateItem(index, {
-                          quantity: Math.max(
-                            0.1,
-                            Number(event.target.value) || 0.1,
-                          ),
-                        })
-                      }
-                      className={smallInputClass}
-                    />
-                  </label>
-                  <label className="block text-xs">
-                    <span className="mb-1 block font-medium">Unit</span>
-                    <input
-                      value={item.unit}
-                      onChange={(event) =>
-                        updateItem(index, { unit: event.target.value })
-                      }
+                      placeholder="e.g. 2 pieces"
                       className={smallInputClass}
                     />
                   </label>
                 </div>
-                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {(
                     [
-                      ["calories", "Calories", item.calories, "kcal"],
-                      ["proteinG", "Protein", item.proteinG, "g"],
-                      ["carbsG", "Carbs", item.carbsG, "g"],
-                      ["fatG", "Fat", item.fatG, "g"],
+                      ["calories", "Calories (kcal)", item.calories],
+                      ["proteinG", "Protein (g)", item.proteinG],
+                      ["carbsG", "Carbs (g)", item.carbsG],
+                      ["fatG", "Fat (g)", item.fatG],
                     ] as const
-                  ).map(([key, label, value, unit]) => (
+                  ).map(([key, label, value]) => (
                     <label key={key} className="block text-xs">
-                      <span className="mb-1 block font-medium">
-                        {label} ({unit})
+                      <span className="mb-1 block font-medium text-muted">
+                        {label}
                       </span>
                       <input
                         type="number"
@@ -605,48 +746,28 @@ export function MealComposer({
             ))}
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={addItem}>
-              + Add item
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setPreview(null);
-                setLowConfidenceReviewed(false);
-              }}
-            >
-              Discard preview
-            </Button>
-          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" onClick={addItem}>
+                + Add item
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setPreview(null);
+                  setLowConfidenceReviewed(false);
+                }}
+              >
+                Discard
+              </Button>
+            </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3">
             <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Saving…" : "Save meal"}
+              {saving ? "Saving…" : "Save to diary"}
             </Button>
-            <span className="text-xs text-muted">
-              Totals are calculated from the edited items.
-            </span>
           </div>
         </Card>
-      ) : null}
-
-      {error ? (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger/20 bg-danger/5 p-3 text-sm font-medium text-danger"
-        >
-          {error}
-        </p>
-      ) : null}
-      {success ? (
-        <p
-          role="status"
-          className="rounded-xl border border-mint/20 bg-mint-soft p-3 text-sm font-medium text-mint"
-        >
-          {success}
-        </p>
       ) : null}
     </div>
   );

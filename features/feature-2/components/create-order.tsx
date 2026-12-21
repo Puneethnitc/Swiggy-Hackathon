@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { rupeesToPaise } from "@/shared/lib/money";
 import { Button, buttonStyles } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
 import { FeatureHeader } from "@/features/feature-2/components/feature-header";
@@ -10,6 +9,7 @@ import { AddressForm } from "@/features/feature-2/components/address-form";
 import { LiveBadge } from "@/features/feature-2/components/live-badge";
 import { useLiveSync } from "@/features/feature-2/hooks/use-live-sync";
 import { TIMER_OPTIONS } from "@/features/feature-2/lib/fixtures";
+import { formatDeliveryWithGroupName } from "@/features/feature-2/lib/group-label";
 import { RestaurantCard } from "@/features/feature-2/components/RestaurantCard";
 import type {
   Actor,
@@ -40,11 +40,11 @@ export function CreateOrder({
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [storesLoading, setStoresLoading] = useState(true);
   const [storeId, setStoreId] = useState("");
+  const [groupName, setGroupName] = useState("");
   // Seeded from the Swiggy MCP address once the commerce context loads — never
   // from a hardcoded campus address.
   const [location, setLocation] = useState<string>("");
   const [timerMinutes, setTimerMinutes] = useState<number>(20);
-  const [feeRupees, setFeeRupees] = useState("25");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null | undefined>(undefined);
   const [commerceLoading, setCommerceLoading] = useState(true);
@@ -143,27 +143,15 @@ export function CreateOrder({
       setError("Enter a delivery location.");
       return;
     }
-    const feeValue = Number(feeRupees);
-    if (!Number.isFinite(feeValue) || feeValue < 0) {
-      setError("Enter a valid delivery fee in rupees.");
-      return;
-    }
-    let deliveryFeePaise: number;
-    try {
-      deliveryFeePaise = rupeesToPaise(feeValue);
-    } catch {
-      setError("Delivery fee must be a valid rupee amount.");
-      return;
-    }
 
     setSubmitting(true);
     const result = await createOrderAction({
       vertical: "food",
       storeId: selectedStore.id,
       storeName: selectedStore.name,
-      deliveryLocation: location.trim(),
+      deliveryLocation: formatDeliveryWithGroupName(groupName, location),
       timerMinutes,
-      deliveryFeePaise,
+      deliveryFeePaise: 2500,
       addressId: address?.id,
     });
     setSubmitting(false);
@@ -219,7 +207,7 @@ export function CreateOrder({
                   }`}
                   aria-hidden="true"
                 />
-                Swiggy MCP · live{mcp.connected ? " · connected" : " · connect"}
+                {mcp.connected ? "Swiggy connected" : "Swiggy connect"}
               </span>
             ) : null}
             {mcp?.mode === "live" && !mcp.connected ? (
@@ -386,6 +374,22 @@ export function CreateOrder({
 
         <label className="block text-sm">
           <span className="mb-1 block font-medium">
+            Group name <span className="text-muted">(optional)</span>
+          </span>
+          <input
+            value={groupName}
+            onChange={(event) => setGroupName(event.target.value)}
+            maxLength={60}
+            placeholder="e.g. Block B Late Night Biryani"
+            className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
+          />
+          <span className="mt-1 block text-xs text-muted">
+            Shown on the campus map and group list so friends can spot it fast.
+          </span>
+        </label>
+
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">
             Delivery location
           </span>
           <textarea
@@ -405,43 +409,26 @@ export function CreateOrder({
           </span>
         </label>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-              Timer
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {TIMER_OPTIONS.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={timerMinutes === option}
-                  onClick={() => setTimerMinutes(option)}
-                  className={
-                    timerMinutes === option
-                      ? "rounded-pill bg-primary px-4 py-2 text-sm font-semibold text-white"
-                      : "rounded-pill border border-border bg-surface-raised px-4 py-2 text-sm font-semibold text-muted"
-                  }
-                >
-                  {option} min
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-              Estimated delivery fee (₹)
-            </p>
-            <input
-              value={feeRupees}
-              onChange={(event) => setFeeRupees(event.target.value)}
-              inputMode="decimal"
-              required
-              className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm"
-            />
-            <span className="mt-1 block text-xs text-muted">
-              Split equally among members.
-            </span>
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+            Timer
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {TIMER_OPTIONS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={timerMinutes === option}
+                onClick={() => setTimerMinutes(option)}
+                className={
+                  timerMinutes === option
+                    ? "rounded-pill bg-primary px-4 py-2 text-sm font-semibold text-white"
+                    : "rounded-pill border border-border bg-surface-raised px-4 py-2 text-sm font-semibold text-muted"
+                }
+              >
+                {option} min
+              </button>
+            ))}
           </div>
         </div>
       </Card>

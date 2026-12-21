@@ -13,6 +13,7 @@ export const CAMPUS_PASS_COOKIE = "campus_pass";
 export interface CampusProfile {
   email: string;
   displayName: string;
+  collegeName?: string;
   verifiedAt: string;
 }
 

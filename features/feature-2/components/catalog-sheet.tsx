@@ -66,7 +66,7 @@ export function CatalogSheet({
       open={open}
       onClose={onClose}
       title={`Add from ${catalog?.storeName ?? storeName}`}
-      description="Prices are snapshotted onto your cart line when you add."
+      description="Prices are saved with your cart line when you add them."
       footer={
         <Button variant="secondary" className="w-full" onClick={onClose}>
           Done

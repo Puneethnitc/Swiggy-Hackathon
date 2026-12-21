@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { formatPaise } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/primitives/button";
 import { Card } from "@/shared/ui/primitives/card";
+import { SelectField } from "@/shared/ui/primitives/select-field";
 import {
   DEFAULT_PROFILE_DRAFT,
   draftFromProfile,
@@ -21,7 +22,7 @@ import type {
   ProfileDraft,
   Sex,
 } from "@/features/feature-3/lib/types";
-import { saveNutriMateProfile } from "@/features/feature-3/server/actions";
+import { saveNutriProfile } from "@/features/feature-3/server/actions";
 
 const inputClass =
   "min-h-11 w-full min-w-0 rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary";
@@ -102,7 +103,7 @@ export function ProfileForm({
     setSuccess(null);
     if (!draft.healthDataConsent) {
       setError(
-        "Please confirm consent to save your NutriMate profile and estimated targets.",
+        "Please confirm consent to save your Nutri profile and estimated targets.",
       );
       return;
     }
@@ -112,7 +113,7 @@ export function ProfileForm({
     }
     setSaving(true);
     try {
-      const result = await saveNutriMateProfile({
+      const result = await saveNutriProfile({
         age: draft.age,
         heightCm: draft.heightCm,
         weightKg: draft.weightKg,
@@ -158,7 +159,7 @@ export function ProfileForm({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold">
-              {profile ? "Edit profile & targets" : "Create your NutriMate profile"}
+              {profile ? "Edit profile & targets" : "Create your Nutri profile"}
             </h2>
             <p className="mt-1 text-sm text-muted">
               Basic details are optional; missing details fall back to a generic
@@ -172,132 +173,138 @@ export function ProfileForm({
           </span>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className={labelClass}>
-            <span className={labelTextClass}>Age</span>
-            <input
-              type="number"
-              min={10}
-              max={120}
-              inputMode="numeric"
-              value={draft.age ?? ""}
-              onChange={(event) =>
-                update("age", nullableNumber(event.target.value))
-              }
-              placeholder="e.g. 20"
-              className={inputClass}
-            />
-          </label>
-          <label className={labelClass}>
-            <span className={labelTextClass}>Sex for estimate</span>
-            <select
-              value={draft.sex}
-              onChange={(event) => update("sex", event.target.value as Sex)}
-              className={inputClass}
-            >
-              <option value="unspecified">Prefer not to say</option>
-              <option value="female">Female</option>
-              <option value="male">Male</option>
-            </select>
-          </label>
-          <label className={labelClass}>
-            <span className={labelTextClass}>Height (cm)</span>
-            <input
-              type="number"
-              min={80}
-              max={250}
-              step="0.1"
-              inputMode="decimal"
-              value={draft.heightCm ?? ""}
-              onChange={(event) =>
-                update("heightCm", nullableNumber(event.target.value))
-              }
-              placeholder="e.g. 170"
-              className={inputClass}
-            />
-          </label>
-          <label className={labelClass}>
-            <span className={labelTextClass}>Weight (kg)</span>
-            <input
-              type="number"
-              min={25}
-              max={350}
-              step="0.1"
-              inputMode="decimal"
-              value={draft.weightKg ?? ""}
-              onChange={(event) =>
-                update("weightKg", nullableNumber(event.target.value))
-              }
-              placeholder="e.g. 62"
-              className={inputClass}
-            />
-          </label>
-          <label className={labelClass}>
-            <span className={labelTextClass}>Diet preference</span>
-            <select
-              value={draft.diet}
-              onChange={(event) => update("diet", event.target.value as Diet)}
-              className={inputClass}
-            >
-              <option value="vegetarian">Vegetarian</option>
-              <option value="eggetarian">Eggetarian</option>
-              <option value="vegan">Vegan</option>
-              <option value="non_vegetarian">Non-vegetarian</option>
-            </select>
-          </label>
-          <label className={labelClass}>
-            <span className={labelTextClass}>Goal</span>
-            <select
-              value={draft.goal}
-              onChange={(event) => update("goal", event.target.value as Goal)}
-              className={inputClass}
-            >
-              {Object.entries(goalLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            <span className={labelTextClass}>Activity level</span>
-            <select
-              value={draft.activityLevel}
-              onChange={(event) =>
-                update("activityLevel", event.target.value as ActivityLevel)
-              }
-              className={inputClass}
-            >
-              {Object.entries(activityLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            <span className={labelTextClass}>
-              Allergies <span className="text-muted">(comma separated)</span>
-            </span>
-            <input
-              value={allergiesText}
-              onChange={(event) => setAllergiesText(event.target.value)}
-              placeholder="e.g. peanuts, dairy"
-              className={inputClass}
-            />
-          </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            <span className={labelTextClass}>
-              Dietary restrictions{" "}
-              <span className="text-muted">(comma separated)</span>
-            </span>
-            <input
-              value={restrictionsText}
-              onChange={(event) => setRestrictionsText(event.target.value)}
-              placeholder="e.g. no beef, Jain"
-              className={inputClass}
-            />
-          </label>
+        <div className="mt-4 space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <label className={labelClass}>
+              <span className={labelTextClass}>Age</span>
+              <input
+                type="number"
+                min={10}
+                max={120}
+                inputMode="numeric"
+                value={draft.age ?? ""}
+                onChange={(event) =>
+                  update("age", nullableNumber(event.target.value))
+                }
+                placeholder="e.g. 20"
+                className={inputClass}
+              />
+            </label>
+            <div className={labelClass}>
+              <span className={labelTextClass}>Sex</span>
+              <SelectField
+                ariaLabel="Sex for estimate"
+                value={draft.sex}
+                onChange={(value) => update("sex", value as Sex)}
+                options={[
+                  { value: "unspecified", label: "Prefer not to say" },
+                  { value: "female", label: "Female" },
+                  { value: "male", label: "Male" },
+                ]}
+              />
+            </div>
+            <label className={labelClass}>
+              <span className={labelTextClass}>Height (cm)</span>
+              <input
+                type="number"
+                min={80}
+                max={250}
+                step="0.1"
+                inputMode="decimal"
+                value={draft.heightCm ?? ""}
+                onChange={(event) =>
+                  update("heightCm", nullableNumber(event.target.value))
+                }
+                placeholder="e.g. 170"
+                className={inputClass}
+              />
+            </label>
+            <label className={labelClass}>
+              <span className={labelTextClass}>Weight (kg)</span>
+              <input
+                type="number"
+                min={25}
+                max={350}
+                step="0.1"
+                inputMode="decimal"
+                value={draft.weightKg ?? ""}
+                onChange={(event) =>
+                  update("weightKg", nullableNumber(event.target.value))
+                }
+                placeholder="e.g. 62"
+                className={inputClass}
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className={labelClass}>
+              <span className={labelTextClass}>Diet preference</span>
+              <SelectField
+                ariaLabel="Diet preference"
+                value={draft.diet}
+                onChange={(value) => update("diet", value as Diet)}
+                options={[
+                  { value: "vegetarian", label: "Vegetarian" },
+                  { value: "eggetarian", label: "Eggetarian" },
+                  { value: "vegan", label: "Vegan" },
+                  { value: "non_vegetarian", label: "Non-vegetarian" },
+                ]}
+              />
+            </div>
+            <div className={labelClass}>
+              <span className={labelTextClass}>Goal</span>
+              <SelectField
+                ariaLabel="Goal"
+                value={draft.goal}
+                onChange={(value) => update("goal", value as Goal)}
+                options={Object.entries(goalLabels).map(([value, label]) => ({
+                  value: value as Goal,
+                  label,
+                }))}
+              />
+            </div>
+            <div className={labelClass}>
+              <span className={labelTextClass}>Activity level</span>
+              <SelectField
+                ariaLabel="Activity level"
+                value={draft.activityLevel}
+                onChange={(value) =>
+                  update("activityLevel", value as ActivityLevel)
+                }
+                options={Object.entries(activityLabels).map(([value, label]) => ({
+                  value: value as ActivityLevel,
+                  label,
+                }))}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className={labelClass}>
+              <span className={labelTextClass}>
+                Allergies <span className="text-muted">(comma separated)</span>
+              </span>
+              <input
+                value={allergiesText}
+                onChange={(event) => setAllergiesText(event.target.value)}
+                placeholder="e.g. peanuts, dairy"
+                className={inputClass}
+              />
+            </label>
+            <label className={labelClass}>
+              <span className={labelTextClass}>
+                Dietary restrictions{" "}
+                <span className="text-muted">(comma separated)</span>
+              </span>
+              <input
+                value={restrictionsText}
+                onChange={(event) => setRestrictionsText(event.target.value)}
+                placeholder="e.g. no beef, Jain"
+                className={inputClass}
+              />
+            </label>
+          </div>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-4">
@@ -321,12 +328,12 @@ export function ProfileForm({
               }
               className="h-4 w-4"
             />
-            Store a photo fingerprint (SHA-256) with photo meal logs
+            Keep a one-way photo fingerprint for repeat-meal recognition
           </label>
         </div>
         <p className="mt-1 text-[11px] leading-relaxed text-muted">
-          Meal photos are sent to NVIDIA NIM for analysis and are not stored as
-          files. Only a hash is kept when you opt in above.
+          Meal photos are analyzed for nutrition and are not stored as files.
+          Only a one-way fingerprint is kept when you opt in above.
         </p>
       </Card>
 
@@ -400,8 +407,8 @@ export function ProfileForm({
       <Card className="p-4 sm:p-5">
         <h3 className="text-sm font-semibold">Food budget</h3>
         <p className="mt-1 text-xs text-muted">
-          Stored in paise internally; enter rupees here. Spending is what you log
-          in meals, not bank data.
+          Enter your budget in rupees. Nutri tracks only the food you log,
+          not your bank account.
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className={labelClass}>
@@ -452,10 +459,8 @@ export function ProfileForm({
               className="mt-0.5 h-4 w-4"
             />
             <span>
-              Enable in-app proactive reminders (protein gap, skipped meals,
-              budget, low-protein mess meals, weekly habits). No push or email is
-              sent. Proactive live-offer notifications are not enabled in this
-              version.
+              Enable reminders about protein gaps, skipped meals, budget alerts,
+              and weekly habits. We do not send push or email notifications.
             </span>
           </label>
           <label className="flex items-start gap-2 text-sm">
@@ -469,50 +474,35 @@ export function ProfileForm({
             />
             <span>
               I consent to storing my profile, food log, and estimates in
-              NutriMate for this campus account.
-            </span>
-          </label>
-          <label className="flex items-start gap-2 text-sm text-muted">
-            <input type="checkbox" checked={false} disabled className="mt-0.5 h-4 w-4" />
-            <span>
-              Swiggy order-history import — reserved and not enabled in this
-              version. No orders are imported, placed, or booked.
+              Nutri for this campus account.
             </span>
           </label>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <label className={labelClass}>
+          <div className={labelClass}>
             <span className={labelTextClass}>Quiet hours start</span>
-            <select
-              value={draft.quietHoursStart}
-              onChange={(event) =>
-                update("quietHoursStart", Number(event.target.value))
-              }
-              className={inputClass}
-            >
-              {Array.from({ length: 24 }, (_, hour) => (
-                <option key={hour} value={hour}>
-                  {String(hour).padStart(2, "0")}:00
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={labelClass}>
+            <SelectField
+              ariaLabel="Quiet hours start"
+              value={String(draft.quietHoursStart)}
+              onChange={(value) => update("quietHoursStart", Number(value))}
+              options={Array.from({ length: 24 }, (_, hour) => ({
+                value: String(hour),
+                label: `${String(hour).padStart(2, "0")}:00`,
+              }))}
+            />
+          </div>
+          <div className={labelClass}>
             <span className={labelTextClass}>Quiet hours end</span>
-            <select
-              value={draft.quietHoursEnd}
-              onChange={(event) =>
-                update("quietHoursEnd", Number(event.target.value))
-              }
-              className={inputClass}
-            >
-              {Array.from({ length: 24 }, (_, hour) => (
-                <option key={hour} value={hour}>
-                  {String(hour).padStart(2, "0")}:00
-                </option>
-              ))}
-            </select>
-          </label>
+            <SelectField
+              ariaLabel="Quiet hours end"
+              value={String(draft.quietHoursEnd)}
+              onChange={(value) => update("quietHoursEnd", Number(value))}
+              options={Array.from({ length: 24 }, (_, hour) => ({
+                value: String(hour),
+                label: `${String(hour).padStart(2, "0")}:00`,
+              }))}
+            />
+          </div>
           <label className={labelClass}>
             <span className={labelTextClass}>Daily notification cap</span>
             <input

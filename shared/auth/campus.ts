@@ -9,6 +9,7 @@ export interface CampusPassInput {
   email: string;
   otp: string;
   displayName?: string;
+  collegeName?: string;
 }
 
 export interface CampusPassResult {
@@ -17,6 +18,7 @@ export interface CampusPassResult {
   profile?: {
     email: string;
     displayName: string;
+    collegeName?: string;
     verifiedAt: string;
   };
 }
@@ -66,11 +68,14 @@ export function validateCampusPass(
     return { ok: false, error: "That access code does not match." };
   }
 
+  const collegeName = input.collegeName?.trim() || undefined;
+
   return {
     ok: true,
     profile: {
       email,
       displayName: input.displayName?.trim() || deriveDisplayName(email),
+      ...(collegeName ? { collegeName } : {}),
       verifiedAt: (config.now ?? new Date()).toISOString(),
     },
   };

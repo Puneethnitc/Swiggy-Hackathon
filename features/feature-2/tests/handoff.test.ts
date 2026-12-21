@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseHandoff } from "@/features/feature-2/lib/handoff";
 
 describe("parseHandoff", () => {
-  it("parses the full MessPass handoff contract", () => {
+  it("parses the full handoff contract", () => {
     const parsed = parseHandoff(
       "?storeId=rest_campus_kitchen&storeName=Campus%20Kitchen&itemId=item_paneer_bowl&itemName=Paneer%20Bowl&price=12900",
     );

@@ -38,7 +38,7 @@ export function ConnectSwiggy({
           className,
         )}
       >
-        {state.message ?? "Swiggy live configuration is missing."}
+        {state.message ?? "Swiggy is unavailable right now."}
       </div>
     );
   }
@@ -58,7 +58,7 @@ export function ConnectSwiggy({
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted">
             {state.message ??
-              "Live recommendations need your Swiggy authorization. No mock options are shown."}
+              "Connect Swiggy to see current restaurants, menus and prices."}
           </p>
         </div>
         <form action="/api/auth/swiggy/connect" method="get">
@@ -72,8 +72,7 @@ export function ConnectSwiggy({
       </div>
       {!compact ? (
         <p className="mt-2 text-[11px] leading-relaxed text-muted">
-          After approval, Swiggy&apos;s shared callback returns to the campus
-          app. Open NutriMate again from the navigation to continue.
+          After you approve, come back to Nutri to see current options.
         </p>
       ) : null}
     </div>

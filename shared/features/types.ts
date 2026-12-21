@@ -7,7 +7,7 @@ export interface FeatureModule {
 }
 
 export interface FeatureDefinition {
-  id: "feature-1" | "feature-2" | "feature-3";
+  id: "feature-2" | "feature-3";
   path: string;
   label: string;
   blurb: string;

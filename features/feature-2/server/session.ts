@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getCampusProfile } from "@/shared/auth/profile";
+import { DEMO_CAMPUS } from "@/shared/config/demo";
 import { clientEnv } from "@/shared/config/env";
 import {
   getSupabaseAnonClient,
@@ -17,23 +18,61 @@ interface ProfileRecord {
   college_email: string;
 }
 
-async function getDemoCampus(db: ServiceClient): Promise<{
+function slugifyCampusName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+}
+
+async function resolveCampus(
+  db: ServiceClient,
+  collegeName?: string,
+): Promise<{
   id: string;
   name: string;
 }> {
-  const slug = clientEnv.defaultCampusSlug;
+  const trimmed = collegeName?.trim();
+  const slug = trimmed ? slugifyCampusName(trimmed) : clientEnv.defaultCampusSlug;
+  const resolvedSlug = slug || clientEnv.defaultCampusSlug;
+
   const { data, error } = await db
     .from("campuses")
     .select("id,name")
-    .eq("slug", slug)
+    .eq("slug", resolvedSlug)
     .maybeSingle();
   if (error) throw new Error(`Campus lookup failed: ${error.message}`);
-  if (!data) {
+  if (data) return data;
+
+  if (!trimmed) {
     throw new Error(
-      `Campus "${slug}" is missing. Run \`npx supabase db reset\` to reseed local data.`,
+      `Campus "${resolvedSlug}" is missing. Run \`npx supabase db reset\` to reseed local data.`,
     );
   }
-  return data;
+
+  const { data: created, error: createError } = await db
+    .from("campuses")
+    .upsert(
+      {
+        name: trimmed,
+        slug: resolvedSlug,
+        email_domains: [...DEMO_CAMPUS.emailDomains],
+        address: trimmed,
+        lat: DEMO_CAMPUS.lat,
+        lng: DEMO_CAMPUS.lng,
+      },
+      { onConflict: "slug" },
+    )
+    .select("id,name")
+    .single();
+  if (createError || !created) {
+    throw new Error(
+      `Could not create campus "${trimmed}": ${createError?.message ?? "unknown error"}`,
+    );
+  }
+  return created;
 }
 
 async function findAuthUserId(
@@ -132,10 +171,31 @@ export async function resolveActor(): Promise<Actor | null> {
   if (!cookie) return null;
 
   const db = getSupabaseServiceClient();
-  const campus = await getDemoCampus(db);
   const email = cookie.email.trim().toLowerCase();
   const displayName =
     cookie.displayName.trim().slice(0, 80) || email.split("@")[0] || "Student";
+
+  let campus: { id: string; name: string };
+  if (cookie.collegeName?.trim()) {
+    campus = await resolveCampus(db, cookie.collegeName);
+  } else {
+    const { data: existingProfile } = await db
+      .from("profiles")
+      .select("campus_id")
+      .eq("college_email", email)
+      .maybeSingle();
+    if (existingProfile?.campus_id) {
+      const { data: existingCampus } = await db
+        .from("campuses")
+        .select("id,name")
+        .eq("id", existingProfile.campus_id)
+        .maybeSingle();
+      campus = existingCampus ?? (await resolveCampus(db));
+    } else {
+      campus = await resolveCampus(db);
+    }
+  }
+
   const profile = await resolveProfile(db, campus, email, displayName);
 
   return {

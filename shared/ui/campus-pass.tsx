@@ -101,17 +101,29 @@ export function CampusPassCard({
           />
         </label>
         {mode === "signup" ? (
-          <label className="block text-sm sm:col-span-2">
-            <span className="mb-1 block font-medium">
-              Your name <span className="text-muted">(optional)</span>
-            </span>
-            <input
-              name="displayName"
-              autoComplete="name"
-              placeholder="Your name"
-              className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
-            />
-          </label>
+          <>
+            <label className="block text-sm sm:col-span-2">
+              <span className="mb-1 block font-medium">College name</span>
+              <input
+                name="collegeName"
+                required
+                autoComplete="organization"
+                placeholder="e.g. NIT Calicut"
+                className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
+              />
+            </label>
+            <label className="block text-sm sm:col-span-2">
+              <span className="mb-1 block font-medium">
+                Your name <span className="text-muted">(optional)</span>
+              </span>
+              <input
+                name="displayName"
+                autoComplete="name"
+                placeholder="Your name"
+                className="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-sm outline-none focus:border-primary"
+              />
+            </label>
+          </>
         ) : null}
 
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">

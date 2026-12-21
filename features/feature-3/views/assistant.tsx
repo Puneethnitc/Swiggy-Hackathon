@@ -1,9 +1,9 @@
 "use client";
 
-import type { NutriMateState } from "@/features/feature-3/lib/types";
+import type { NutriState } from "@/features/feature-3/lib/types";
 import { AssistantThread } from "@/features/feature-3/components/assistant-thread";
 
-type ReadyState = Extract<NutriMateState, { status: "ready" }>;
+type ReadyState = Extract<NutriState, { status: "ready" }>;
 
 export function AssistantView({
   state,
@@ -18,6 +18,7 @@ export function AssistantView({
     <AssistantThread
       messages={state.thread}
       swiggy={state.swiggy}
+      today={state.today}
       hasProfile={state.profile !== null}
       onThreadUpdated={onThreadUpdated}
       onDiaryUpdated={onDiaryUpdated}

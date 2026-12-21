@@ -63,6 +63,10 @@ describe("feature 3 live Swiggy search arguments", () => {
       resultLimit: 3,
     });
     expect(result.cards).toHaveLength(1);
+    expect(result.cards[0].cart).toEqual({
+      restaurantId: "rest_1",
+      menuItemId: "item_1",
+    });
     expect(searchDishes).toHaveBeenCalledTimes(1);
     expect(searchDishes).toHaveBeenCalledWith({
       query: "paneer",
@@ -98,6 +102,10 @@ describe("feature 3 live Swiggy search arguments", () => {
       resultLimit: 3,
     });
     expect(result.cards).toHaveLength(1);
+    expect(result.cards[0].cart).toEqual({
+      spinId: "spin_1",
+      skuId: "sku_1",
+    });
     expect(searchProducts).toHaveBeenCalledTimes(1);
     expect(searchProducts).toHaveBeenCalledWith({
       query: "healthy snacks",

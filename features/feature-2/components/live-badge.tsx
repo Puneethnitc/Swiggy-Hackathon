@@ -11,12 +11,7 @@ export function LiveBadge({
   onRetry: () => void;
 }) {
   if (mode === "live") {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-pill border border-mint/30 bg-mint-soft px-3 py-1 text-[11px] font-semibold text-mint">
-        <span className="size-1.5 rounded-pill bg-mint" aria-hidden="true" />
-        Live · updates instantly
-      </span>
-    );
+    return null;
   }
   if (mode === "connecting") {
     return (
@@ -27,7 +22,7 @@ export function LiveBadge({
   }
   return (
     <span className="inline-flex flex-wrap items-center gap-2 rounded-pill border border-warning/30 bg-warning/5 px-3 py-1 text-[11px] font-semibold text-warning">
-      Realtime dropped · polling every 3s
+      Updates paused · retrying
       <Button
         variant="ghost"
         size="sm"

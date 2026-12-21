@@ -2,42 +2,67 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Button } from "@/shared/ui/primitives/button";
+import { formatPaise } from "@/shared/lib/money";
 import { Card } from "@/shared/ui/primitives/card";
+import { NutriBot } from "@/shared/ui/nutri-bot";
 import { formatIstTime } from "@/features/feature-3/lib/dates";
 import type {
   AssistantMessage,
   RecommendationCard,
   SwiggyConnectionState,
+  TodaySummary,
   Vertical,
 } from "@/features/feature-3/lib/types";
 import { sendAssistantMessage } from "@/features/feature-3/server/actions";
 import { ConnectSwiggy } from "@/features/feature-3/components/connect-swiggy";
-import { LiveDataBadge } from "@/features/feature-3/components/live-data-badge";
+import {
+  BarChartIcon,
+  SparklesIcon,
+  UtensilsIcon,
+} from "@/features/feature-3/components/nutri-icons";
 import { RecommendationCardView } from "@/features/feature-3/components/recommendation-card";
 
 const QUICK_PROMPTS = [
-  "What should I eat for dinner?",
-  "Find healthy snacks under ₹150",
-  "Suggest a place to eat out",
-  "How am I doing today?",
-];
+  { label: "What should I eat for dinner?", Icon: UtensilsIcon },
+  { label: "Healthy snacks under ₹150", Icon: SparklesIcon },
+  { label: "Suggest a place to eat out", Icon: UtensilsIcon },
+  { label: "How am I doing today?", Icon: BarChartIcon },
+] as const;
 
 function verticalTitle(vertical: Vertical): string {
-  if (vertical === "food") return "Live Food delivery options";
-  if (vertical === "instamart") return "Live Instamart options";
-  return "Live Dineout restaurants";
+  if (vertical === "food") return "Food delivery options";
+  if (vertical === "instamart") return "Instamart options";
+  return "Dineout restaurants";
+}
+
+function SendIcon({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="m5 12 14-7-4 14-3-5-7-2Z" />
+    </svg>
+  );
 }
 
 export function AssistantThread({
   messages,
   swiggy,
+  today,
   hasProfile,
   onThreadUpdated,
   onDiaryUpdated,
 }: {
   messages: AssistantMessage[];
   swiggy: SwiggyConnectionState;
+  today: TodaySummary | null;
   hasProfile: boolean;
   onThreadUpdated: (messages: AssistantMessage[]) => void;
   onDiaryUpdated: () => Promise<void> | void;
@@ -69,10 +94,14 @@ export function AssistantThread({
       const result = await sendAssistantMessage({ message: trimmed });
       if (!result.ok) {
         setError(result.error);
+        setInput(trimmed);
         return;
       }
       onThreadUpdated(result.data.messages);
       await onDiaryUpdated();
+    } catch {
+      setError("Could not reach Nutri. Check your connection and try again.");
+      setInput(trimmed);
     } finally {
       setPending(false);
       setPendingText(null);
@@ -81,60 +110,98 @@ export function AssistantThread({
 
   if (!hasProfile) {
     return (
-      <Card className="p-5 text-center">
-        <p className="text-base font-semibold">Create your profile first</p>
-        <p className="mx-auto mt-1 max-w-md text-sm text-muted">
-          NutriMate needs your diet, estimated targets, and budget before it can
-          give grounded recommendations.
+      <Card className="flex flex-col items-center p-8 text-center">
+        <NutriBot className="size-24" withFood />
+        <h2 className="mt-3 text-lg font-bold text-ink">
+          Set up your profile first
+        </h2>
+        <p className="mt-1.5 max-w-md text-sm text-muted">
+          Add your diet, goals, and daily food budget so Nutri can recommend
+          dishes that actually fit your day.
         </p>
         <Link
-          href="/nutrimate/profile"
-          className="mt-3 inline-flex min-h-11 items-center justify-center rounded-pill bg-primary px-4 text-sm font-semibold text-white"
+          href="/nutri/profile"
+          className="mt-4 inline-flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-sm font-bold text-white transition-colors hover:bg-primary-strong"
         >
-          Go to profile
+          Set up profile
         </Link>
       </Card>
     );
   }
 
+  const remainingCalories = today
+    ? Math.max(0, Math.round(today.targets.calories - today.totals.calories))
+    : null;
+  const remainingProtein = today
+    ? Math.max(0, Math.round(today.targets.proteinG - today.totals.proteinG))
+    : null;
+
   return (
     <div className="space-y-4">
-      <ConnectSwiggy state={swiggy} compact />
+      {swiggy.status !== "connected" ? (
+        <ConnectSwiggy state={swiggy} compact />
+      ) : null}
 
-      <Card className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold">Ask NutriMate</h2>
-            <p className="mt-1 text-sm text-muted">
-              Two-stage assistant: NIM plans strictly, then NutriMate queries
-              live Swiggy search and ranks results deterministically.
-            </p>
-          </div>
-          <LiveDataBadge tone="primary">Food-only guardrails</LiveDataBadge>
-        </div>
-
-        <div className="mt-3 flex flex-wrap gap-2">
-          {QUICK_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              disabled={pending}
-              onClick={() => void send(prompt)}
-              className="max-w-full rounded-pill border border-border bg-surface px-3 py-1.5 text-left text-xs font-medium text-ink hover:border-primary/40 disabled:opacity-60"
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-4 max-h-[55vh] space-y-3 overflow-y-auto pr-0.5">
-          {messages.length === 0 && !pendingText ? (
-            <div className="rounded-card border border-dashed border-border bg-surface p-5 text-center">
-              <p className="text-sm font-semibold">Start with a food question</p>
-              <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted">
-                Try what to eat for dinner, healthy snacks under your budget, or
-                where to eat out. Off-topic requests never trigger Swiggy calls.
+      {/* Seamless single-surface chat */}
+      <div className="flex flex-col gap-4">
+        {/* Clean header + live context pills */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+          <div className="flex items-center gap-3">
+            <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-soft">
+              <NutriBot className="size-9" withFood={false} />
+            </div>
+            <div>
+              <h1 className="text-base font-extrabold text-ink">Ask Nutri</h1>
+              <p className="text-xs text-muted">
+                Meal ideas matched to your goals &amp; daily budget
               </p>
+            </div>
+          </div>
+
+          {today ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-pill bg-surface-raised px-3 py-1 font-semibold text-ink ring-1 ring-border">
+                {remainingCalories} kcal left
+              </span>
+              <span className="rounded-pill bg-mint-soft px-3 py-1 font-semibold text-mint">
+                {remainingProtein}g protein left
+              </span>
+              <span className="rounded-pill bg-primary-soft px-3 py-1 font-semibold text-primary-strong">
+                {formatPaise(today.remainingBudgetPaise)} left
+              </span>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Message stream directly on page canvas */}
+        <div className="min-h-[320px] space-y-4 py-1">
+          {messages.length === 0 && !pendingText ? (
+            <div className="flex flex-col items-center py-6 text-center">
+              <NutriBot className="size-24" withFood />
+              <h2 className="mt-3 text-base font-bold text-ink">
+                What are you craving today?
+              </h2>
+              <p className="mt-1 max-w-sm text-sm text-muted">
+                Ask for a quick snack, dinner idea, or check how your meals
+                stack up against today&apos;s targets.
+              </p>
+
+              <div className="mt-5 grid w-full max-w-lg gap-2 sm:grid-cols-2">
+                {QUICK_PROMPTS.map(({ label, Icon }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={pending}
+                    onClick={() => void send(label)}
+                    className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface-raised px-4 py-3 text-left text-xs font-semibold text-ink shadow-[0_1px_4px_rgb(0_0_0_/_0.03)] transition-colors hover:border-primary/40 hover:bg-primary-soft/40 disabled:opacity-60"
+                  >
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
+                      <Icon className="size-3.5" />
+                    </span>
+                    <span className="leading-snug">{label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           ) : null}
 
@@ -144,40 +211,54 @@ export function AssistantThread({
               className={
                 message.role === "user"
                   ? "flex justify-end"
-                  : "flex justify-start"
+                  : "flex items-start gap-2.5"
               }
             >
+              {message.role !== "user" ? (
+                <div className="mt-0.5 hidden size-8 shrink-0 place-items-center rounded-full bg-primary-soft sm:grid">
+                  <NutriBot
+                    className="size-7"
+                    withFood={false}
+                    interactive={false}
+                  />
+                </div>
+              ) : null}
+
               <div
                 className={
                   message.role === "user"
-                    ? "max-w-[88%] rounded-card rounded-br-md bg-primary px-3.5 py-2.5 text-sm text-white"
-                    : "w-full min-w-0 space-y-2"
+                    ? "max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm text-white shadow-sm"
+                    : "min-w-0 flex-1 space-y-2.5"
                 }
               >
                 {message.role === "user" ? (
                   <>
-                    <p className="break-words">{message.content}</p>
-                    <p className="mt-1 text-right text-[10px] text-white/70">
-                      {formatIstTime(message.createdAt)} IST
+                    <p className="break-words leading-relaxed">
+                      {message.content}
+                    </p>
+                    <p className="mt-1 text-right text-[10px] text-white/75">
+                      {formatIstTime(message.createdAt)}
                     </p>
                   </>
                 ) : (
                   <>
-                    <div className="rounded-card rounded-bl-md border border-border bg-surface-raised p-3.5">
-                      <p className="whitespace-pre-line break-words text-sm leading-relaxed">
+                    <div className="max-w-[92%] rounded-2xl rounded-tl-sm border border-border bg-surface-raised px-4 py-3 shadow-[0_1px_4px_rgb(0_0_0_/_0.03)]">
+                      <p className="whitespace-pre-line break-words text-sm leading-relaxed text-ink">
                         {message.content}
                       </p>
-                      {message.notice ? (
-                        <p className="mt-2 rounded-xl border border-warning/25 bg-warning/10 p-2.5 text-xs leading-relaxed">
+                      {message.notice &&
+                      !message.content.includes(message.notice) ? (
+                        <p className="mt-2.5 rounded-xl border border-warning/25 bg-warning/10 p-2.5 text-xs leading-relaxed text-warning">
                           {message.notice}
                         </p>
                       ) : null}
-                      <p className="mt-2 text-[10px] text-muted">
-                        {formatIstTime(message.createdAt)} IST
+                      <p className="mt-1.5 text-[10px] text-muted">
+                        {formatIstTime(message.createdAt)}
                       </p>
                     </div>
+
                     {message.cards && message.cards.length > 0 ? (
-                      <div className="space-y-2">
+                      <div className="space-y-3">
                         {(
                           ["food", "instamart", "dineout"] as Vertical[]
                         ).map((vertical) => {
@@ -188,16 +269,18 @@ export function AssistantThread({
                           if (cards.length === 0) return null;
                           return (
                             <div key={vertical} className="space-y-2">
-                              <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                              <p className="px-1 text-xs font-bold text-muted">
                                 {verticalTitle(vertical)}
                               </p>
-                              {cards.map((card) => (
-                                <RecommendationCardView
-                                  key={`${card.vertical}-${card.id}`}
-                                  card={card}
-                                  onDiaryUpdated={onDiaryUpdated}
-                                />
-                              ))}
+                              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                                {cards.map((card) => (
+                                  <RecommendationCardView
+                                    key={`${card.vertical}-${card.id}`}
+                                    card={card}
+                                    onDiaryUpdated={onDiaryUpdated}
+                                  />
+                                ))}
+                              </div>
                             </div>
                           );
                         })}
@@ -211,64 +294,102 @@ export function AssistantThread({
 
           {pendingText ? (
             <div className="flex justify-end">
-              <div className="max-w-[88%] rounded-card rounded-br-md bg-primary px-3.5 py-2.5 text-sm text-white">
+              <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm text-white shadow-sm">
                 <p className="break-words">{pendingText}</p>
               </div>
             </div>
           ) : null}
 
           {pending ? (
-            <div className="flex justify-start">
-              <div className="rounded-card rounded-bl-md border border-border bg-surface-raised p-3.5 text-sm text-muted">
-                Planning and checking live data…
+            <div className="flex items-start gap-2.5">
+              <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft">
+                <NutriBot
+                  className="size-7 animate-pulse"
+                  withFood={false}
+                  interactive={false}
+                />
+              </div>
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-2xl rounded-tl-sm border border-border bg-surface-raised px-4 py-3 text-sm text-muted"
+              >
+                Checking menus &amp; your targets…
               </div>
             </div>
           ) : null}
+
           <div ref={bottomRef} />
         </div>
 
-        {error ? (
-          <p
-            role="alert"
-            className="mt-3 rounded-xl border border-danger/20 bg-danger/5 p-3 text-sm font-medium text-danger"
+        {/* Clean bottom composer */}
+        <div className="rounded-[24px] border border-border bg-surface-raised p-3 shadow-[0_6px_20px_rgb(28_28_28_/_0.05)] sm:p-3.5">
+          {messages.length > 0 ? (
+            <div className="mb-2.5 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]">
+              {QUICK_PROMPTS.map(({ label }) => (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => void send(label)}
+                  className="shrink-0 rounded-pill border border-border bg-surface px-3 py-1 text-xs font-medium text-muted transition-colors hover:border-primary/40 hover:text-ink disabled:opacity-60"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {error ? (
+            <p
+              role="alert"
+              className="mb-2.5 rounded-xl border border-danger/20 bg-danger/5 px-3 py-2 text-xs font-medium text-danger"
+            >
+              {error}
+            </p>
+          ) : null}
+
+          <form
+            className="flex items-end gap-2 rounded-2xl border border-border bg-surface p-1.5 focus-within:border-primary"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void send(input);
+            }}
           >
-            {error}
+            <label className="min-w-0 flex-1">
+              <span className="sr-only">Ask Nutri</span>
+              <textarea
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void send(input);
+                  }
+                }}
+                rows={1}
+                maxLength={1000}
+                disabled={pending}
+                placeholder="Ask Nutri what to eat, check macros, or find snacks…"
+                className="max-h-28 min-h-10 w-full resize-none bg-transparent px-3 py-2 text-sm text-ink outline-none placeholder:text-muted"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={pending || input.trim().length === 0}
+              aria-label="Send message"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white transition-colors hover:bg-primary-strong disabled:opacity-40"
+            >
+              <SendIcon className="size-4" />
+            </button>
+          </form>
+
+          <p className="mt-2 text-center text-[11px] text-muted">
+            Press Enter to send · Prices are item prices only; please double-check
+            allergens before ordering.
           </p>
-        ) : null}
-
-        <form
-          className="mt-3 flex items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send(input);
-          }}
-        >
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">Ask NutriMate</span>
-            <textarea
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              rows={2}
-              maxLength={1000}
-              disabled={pending}
-              placeholder="Ask about food, snacks, eating out, or today's progress…"
-              className="w-full min-w-0 rounded-xl border border-border bg-surface-raised p-3 text-sm outline-none focus:border-primary"
-            />
-          </label>
-          <Button
-            type="submit"
-            disabled={pending || input.trim().length === 0}
-          >
-            {pending ? "…" : "Send"}
-          </Button>
-        </form>
-
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">
-          NutriMate never places orders, books tables, collects payments, or
-          imports order history. Live recommendations show only returned Swiggy
-          fields and are not medical advice.
-        </p>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

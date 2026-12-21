@@ -14,6 +14,7 @@ import {
 import { nextMealSlot } from "@/features/feature-3/lib/dates";
 import type { MealPreview } from "@/features/feature-3/lib/types";
 import { NimError, textJson, visionJson } from "@/shared/nim/client";
+import { Feature3Error } from "@/features/feature-3/server/errors";
 
 function mapExtraction(
   extraction: MealExtraction,
@@ -95,8 +96,9 @@ export async function parseMealFromText(text: string): Promise<MealPreview> {
     });
   } catch (error) {
     if (error instanceof NimError) {
-      throw new Error(
-        `NIM could not parse this meal right now (${error.message}). Your saved diary is unchanged; you can try again or enter the meal manually.`,
+      throw new Feature3Error(
+        "NIM_UNAVAILABLE",
+        "Nutri couldn't analyze that meal right now. Your diary is unchanged; try again or enter it manually.",
       );
     }
     throw error;
@@ -129,8 +131,9 @@ export async function parseMealFromPhoto(input: {
     });
   } catch (error) {
     if (error instanceof NimError) {
-      throw new Error(
-        `NIM could not read this photo right now (${error.message}). Saved meals are safe; try again or log the meal from text/manual entry.`,
+      throw new Feature3Error(
+        "NIM_UNAVAILABLE",
+        "Nutri couldn't analyze that photo right now. Your saved meals are unchanged; try again or log the meal another way.",
       );
     }
     throw error;

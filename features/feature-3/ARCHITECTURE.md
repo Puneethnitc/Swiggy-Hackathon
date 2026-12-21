@@ -1,4 +1,4 @@
-# Swiggy NutriMate — Feature 3 Architecture
+# Swiggy Nutri — Feature 3 Architecture
 
 **Status:** architecture for implementation
 **Owner:** Feature 3 developer
@@ -10,10 +10,10 @@
 
 ## 1. Product slice
 
-NutriMate is a personal food and nutrition companion for hostel/PG students. It combines:
+Nutri is a personal food and nutrition companion for hostel/PG students. It combines:
 
 1. **Profile:** diet, allergies/restrictions, goals, mess availability, and food budget.
-2. **Food memory:** meals logged by text or photograph, plus NutriMate-placed Swiggy orders.
+2. **Food memory:** meals logged by text or photograph, plus Nutri-placed Swiggy orders.
 3. **Nutrition intelligence:** estimated daily totals, remaining protein/calories, meal consistency, and spending.
 4. **Live recommendations:** real dishes, grocery products, and restaurants from Food, Instamart, and Dineout MCP.
 5. **One assistant:** natural-language intent routing across tracking, Food, Instamart, and Dineout.
@@ -27,7 +27,7 @@ Nutrition values are **estimates**, not medical prescriptions. Live Swiggy price
 2. Student connects Swiggy through OAuth.
 3. Student logs a hostel lunch by photo or text.
 4. Student asks, **“What should I eat for dinner?”**
-   - NutriMate reads the diary and remaining protein/budget.
+   - Nutri reads the diary and remaining protein/budget.
    - It retrieves live Food options and explains the top three.
 5. Student asks, **“Any healthy snacks under ₹70?”**
    - The assistant switches to live Instamart products.
@@ -43,7 +43,7 @@ This path demonstrates all three Swiggy services without needing every later-pha
 
 ### 2.1 Live-only behavior
 
-NutriMate contains **no** `mock.ts`, `fixtures.ts`, mock adapter, or silent fallback data.
+Nutri contains **no** `mock.ts`, `fixtures.ts`, mock adapter, or silent fallback data.
 
 - Swiggy data must come through the shared typed MCP wrappers.
 - NVIDIA calls must use the shared NIM client in live mode.
@@ -51,7 +51,7 @@ NutriMate contains **no** `mock.ts`, `fixtures.ts`, mock adapter, or silent fall
 - If OAuth, NIM, or a live MCP call fails, the UI reports the limitation. It never substitutes fake restaurants, dishes, products, prices, offers, nutrition labels, or orders.
 - A small versioned **food-composition reference** for nutrition arithmetic is allowed. It is reference data for foods such as rice, dal, roti, milk, and eggs — not mock Swiggy catalog data.
 
-Required environment for NutriMate:
+Required environment for Nutri:
 
 ```dotenv
 SWIGGY_MCP_MODE=live
@@ -61,7 +61,7 @@ SWIGGY_TOKEN_ENCRYPTION_KEY=<server-only key>
 CAMPUS_PASS_COOKIE_SECRET=<server-only key>
 ```
 
-The global mode variables remain for other features. NutriMate itself has one behavior: live.
+The global mode variables remain for other features. Nutri itself has one behavior: live.
 
 ### 2.2 Existing platform boundaries
 
@@ -79,7 +79,7 @@ The global mode variables remain for other features. NutriMate itself has one be
 
 ```text
 ┌────────────────────────────── Browser ──────────────────────────────┐
-│ /nutrimate                                                          │
+│ /nutri                                                          │
 │ Today · Assistant · Log Meal · History · Profile · Notifications    │
 │                                                                     │
 │ Campus Pass identity          Swiggy OAuth connect/reconnect UI      │
@@ -104,7 +104,7 @@ The global mode variables remain for other features. NutriMate itself has one be
 └─────────────────────────────────────────────────────────────────────┘
 
 OAuth:
-/nutrimate → /api/auth/swiggy/connect → Swiggy phone OTP
+/nutri → /api/auth/swiggy/connect → Swiggy phone OTP
           → /api/auth/swiggy/callback → encrypted HTTP-only token cookie
 ```
 
@@ -114,7 +114,7 @@ There is no FastAPI service and no second deployable. The existing Next.js shell
 
 ## 4. Identity and Swiggy OAuth
 
-NutriMate has two independent connection states:
+Nutri has two independent connection states:
 
 | State | Purpose | Storage |
 |---|---|---|
@@ -125,7 +125,7 @@ NutriMate has two independent connection states:
 
 1. `requireCampusProfile()` identifies the student.
 2. A feature-local session resolver maps the Campus Pass email to a Supabase profile using the same pattern as Feature 2, implemented locally rather than imported.
-3. NutriMate checks `getMcpConfig().mode === "live"` and `resolveMcpAccessToken()`.
+3. Nutri checks `getMcpConfig().mode === "live"` and `resolveMcpAccessToken()`.
 4. If no token exists, the assistant and live recommendation surfaces render a **Connect Swiggy** state linking to:
    - `GET /api/auth/swiggy/connect`
    - DCR + PKCE + redirect to Swiggy authorization
@@ -170,7 +170,7 @@ features/feature-3/
 │   ├── parse-meal.ts               # NIM vision/text structured extraction
 │   ├── assistant.ts                # guarded orchestration
 │   ├── recommendations.ts          # live MCP retrieval + ranking
-│   ├── ordering.ts                 # confirmed cart/order actions, later slice
+│   ├── ordering.ts                 # confirmed live cart add (no order placement)
 │   └── notifications.ts            # proactive rule evaluation + dedupe
 ├── lib/
 │   ├── types.ts
@@ -189,6 +189,7 @@ features/feature-3/
     ├── nutrition.test.ts
     ├── rank.test.ts
     ├── guardrails.test.ts
+    ├── ordering.test.ts
     └── proactive.test.ts
 ```
 
@@ -201,7 +202,7 @@ No mock or fixture directory is created.
 Create one additive migration:
 
 ```text
-supabase/migrations/<timestamp>_feature-3_nutrimate.sql
+supabase/migrations/<timestamp>_feature-3_nutri.sql
 ```
 
 Do not edit `0001_init.sql` or Feature 2 migrations. All personal rows use `user_id uuid references public.profiles(id)` and RLS `auth.uid() = user_id`. Browser writes use the normal Supabase user session; service-role writes are server-only.
@@ -232,7 +233,7 @@ Constraints:
 - Height, weight, age, allergies, and restrictions are optional and user-disclosed.
 - Ask for explicit consent before storing health-related profile fields or importing order history.
 - Process meal photos in memory by default. Store the SHA-256 and parsed items, not the raw photo. Persisting photos requires a separate opt-in.
-- Provide **Delete my NutriMate data** and **Export diary** actions.
+- Provide **Delete my Nutri data** and **Export diary** actions.
 - Proactive notifications and order-history import have independent opt-ins.
 
 ---
@@ -296,7 +297,7 @@ Photograph-derived values are never labeled verified.
 
 ### 8.4 Swiggy order memory
 
-- Orders placed through NutriMate are logged after confirmation, with their real Swiggy order ID and payable amount.
+- Orders placed through Nutri are logged after confirmation, with their real Swiggy order ID and payable amount.
 - Importing pre-existing Food/Instamart history is a later slice because it needs shared typed wrappers for order-history tools. Until then, the UI says this capability is unavailable rather than inventing order data.
 
 ---
@@ -441,17 +442,17 @@ Notifications use a `dedupe_key` such as `protein-gap:2026-12-18:dinner`, quiet 
 
 ## 13. Required shared changes
 
-Only the first item is required for the initial NutriMate slice.
+Only the first item is required for the initial Nutri slice.
 
 | Change | Why | When |
 |---|---|---|
-| Update `shared/features/registry.ts`: Feature 3 label `NutriMate`, path `/nutrimate`, status `ready` | The current stub is `/coming-soon` | Lead-approved, before implementation |
+| Update `shared/features/registry.ts`: Feature 3 label `Nutri`, path `/nutri`, status `ready` | The current stub is `/coming-soon` | Lead-approved, before implementation |
 | Add typed Food/Instamart order-history wrappers | Import pre-existing Swiggy orders | Later slice |
 | Add typed Dineout details/deals/slots/booking wrappers | Richer restaurant cards and reservations | Later slice |
-| Optional OAuth `returnTo=/nutrimate` support | Return directly to NutriMate after callback | Nice-to-have, not required |
+| Optional OAuth `returnTo=/nutri` support | Return directly to Nutri after callback | Nice-to-have, not required |
 | Optional scheduled notification route | Background/push proactive alerts | Later, not prototype |
 
-No changes are needed to `runMcpTool`, the OAuth connect/callback routes, or the NIM client for the initial live-only implementation. NutriMate's feature-level guard prevents mock execution.
+No changes are needed to `runMcpTool`, the OAuth connect/callback routes, or the NIM client for the initial live-only implementation. Nutri's feature-level guard prevents mock execution.
 
 ---
 
@@ -459,7 +460,7 @@ No changes are needed to `runMcpTool`, the OAuth connect/callback routes, or the
 
 | Condition | Required behavior |
 |---|---|
-| MCP/NIM configured as mock | Show a configuration error for NutriMate; do not return mock content |
+| MCP/NIM configured as mock | Show a configuration error for Nutri; do not return mock content |
 | No Swiggy token | Show Connect Swiggy; keep profile/diary readable |
 | Token expired | Use shared refresh flow |
 | Token revoked | Show Reconnect Swiggy |
@@ -493,17 +494,19 @@ No changes are needed to `runMcpTool`, the OAuth connect/callback routes, or the
 - Live restaurant discovery.
 - Multi-service intent handling and budget-aware responses.
 
-### Slice 4 — proactive memory
+### Slice 4 — proactive memory and confirmed cart add
 
 - In-app rules, dedupe, opt-in, weekly report.
 - Notification center and habit insights.
+- Add Food/Instamart recommendation to the real live Swiggy cart after explicit
+  confirmation; show returned live cart state and never place an order.
 
 ### Later slices
 
-- Confirmed cart/order actions and NutriMate-placed order logging.
+- Confirmed order placement/checkout and Nutri-placed order logging.
 - Existing order-history import wrappers.
 - Dineout details/deals/slots/booking wrappers.
-- Scheduled/push notifications and paid NutriMate Plus exploration.
+- Scheduled/push notifications and paid Nutri Plus exploration.
 
 ---
 
@@ -517,6 +520,7 @@ No changes are needed to `runMcpTool`, the OAuth connect/callback routes, or the
 - Daily totals equal the sum of saved meal items; budget arithmetic uses paise.
 - The assistant handles a Food query, an Instamart snack query, a Dineout query, and an off-topic query correctly.
 - Recommendations never invent prices, offers, stock, nutrition labels, menus, or reservation availability.
+- Add to cart requires confirmation, uses the stored live recommendation and real live cart wrappers, refuses to replace another restaurant's Food cart, and shows only returned live cart fields.
 - Personal rows are protected by `auth.uid()`-based RLS.
 - Proactive notifications deduplicate and respect opt-in.
 - OAuth tokens, NIM keys, and service-role keys never reach the browser or assistant messages.
@@ -527,7 +531,7 @@ No changes are needed to `runMcpTool`, the OAuth connect/callback routes, or the
 ## 17. Decisions to confirm before coding
 
 1. Is the first release discovery-only for Dineout, with booking deferred? **Recommended: yes.**
-2. Should existing Swiggy order-history import wait for shared wrappers? **Recommended: yes; log NutriMate-placed orders first.**
+2. Should existing Swiggy order-history import wait for shared wrappers? **Recommended: yes; log Nutri-placed orders first.**
 3. Are raw meal photos excluded from storage by default? **Recommended: yes.**
 4. Are in-app notifications sufficient for the prototype? **Recommended: yes.**
-5. Should both MCP and NIM be mandatory live for NutriMate? **Assumed yes, per the live-only requirement.**
+5. Should both MCP and NIM be mandatory live for Nutri? **Assumed yes, per the live-only requirement.**

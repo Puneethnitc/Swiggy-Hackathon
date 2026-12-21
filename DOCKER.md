@@ -12,7 +12,7 @@ Prerequisites:
 
 - Docker with Compose
 - Node.js 22+, npm, and `npx`
-- A real `NVIDIA_API_KEY` for NutriMate's live AI features
+- A real `NVIDIA_API_KEY` for Nutri's live AI features
 
 The script:
 
@@ -25,10 +25,10 @@ The script:
 Open:
 
 - App: <http://localhost:3000>
-- NutriMate: <http://localhost:3000/nutrimate>
+- Nutri: <http://localhost:3000/nutri>
 - Health: <http://localhost:3000/api/health>
 
-For live NutriMate, keep these values in `.env.local`:
+For live Nutri, keep these values in `.env.local`:
 
 ```dotenv
 SWIGGY_MCP_MODE=live

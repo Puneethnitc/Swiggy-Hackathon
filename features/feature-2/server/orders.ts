@@ -246,7 +246,7 @@ export async function createOrderForActor(
     );
     if (!item) {
       warning =
-        "The MessPass item was not in this store's catalog, so the order was created without it.";
+        "The prefilled item was not in this store's catalog, so the order was created without it.";
     } else {
       const { error: itemError } = await db.from("group_order_items").insert({
         order_id: order.id,

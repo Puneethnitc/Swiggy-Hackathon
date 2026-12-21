@@ -1,36 +1,42 @@
 import { formatPaise } from "@/shared/lib/money";
 import { Card } from "@/shared/ui/primitives/card";
 import type { TodaySummary } from "@/features/feature-3/lib/types";
-import { LiveDataBadge } from "@/features/feature-3/components/live-data-badge";
 
-function MacroBar({
+function MacroCard({
   label,
   value,
   target,
-  unit,
   tone,
+  softTone,
 }: {
   label: string;
   value: number;
   target: number;
-  unit: string;
   tone: string;
+  softTone: string;
 }) {
   const pct = target > 0 ? Math.min(100, Math.round((value / target) * 100)) : 0;
+  const roundedValue = Math.round(value * 10) / 10;
+  const roundedTarget = Math.round(target * 10) / 10;
+
   return (
-    <div className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="font-semibold text-ink">{label}</span>
-        <span className="truncate text-muted">
-          {Math.round(value * 10) / 10}
-          {unit} / {Math.round(target * 10) / 10}
-          {unit}
+    <div className="rounded-2xl border border-border bg-surface p-3.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-xs font-bold text-ink">{label}</span>
+        <span className={`rounded-pill px-2 py-0.5 text-[10px] font-bold ${softTone}`}>
+          {pct}%
         </span>
       </div>
-      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-pill bg-surface">
+      <p className="mt-1.5 text-lg font-extrabold tracking-tight text-ink">
+        {roundedValue}g
+        <span className="ml-1 text-xs font-medium text-muted">
+          / {roundedTarget}g
+        </span>
+      </p>
+      <div className="mt-2 h-2 w-full overflow-hidden rounded-pill bg-surface-raised">
         <div
-          className={`h-full rounded-pill ${tone}`}
-          style={{ width: `${Math.max(2, pct)}%` }}
+          className={`h-full rounded-pill transition-all ${tone}`}
+          style={{ width: `${Math.max(value > 0 ? 4 : 0, pct)}%` }}
         />
       </div>
     </div>
@@ -52,82 +58,81 @@ export function NutritionSummary({ today }: { today: TodaySummary }) {
       : 0;
 
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <Card className="space-y-5 p-5 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-            Today&apos;s estimates
+          <p className="text-xs font-semibold text-muted">
+            Calories remaining today
           </p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight">
-            {today.totals.calories}{" "}
-            <span className="text-sm font-medium text-muted">
-              / {today.targets.calories} kcal
-            </span>
+          <p className="mt-1 text-3xl font-extrabold tracking-tight text-ink">
+            {remainingCalories.toLocaleString()}{" "}
+            <span className="text-base font-semibold text-muted">kcal left</span>
           </p>
         </div>
-        <LiveDataBadge tone={today.targets.source === "user_override" ? "primary" : "neutral"}>
-          {today.targets.source === "user_override"
-            ? "Your override targets"
-            : "Estimated targets"}
-        </LiveDataBadge>
-      </div>
-
-      <div className="mt-4">
-        <div className="h-2.5 w-full overflow-hidden rounded-pill bg-surface">
-          <div
-            className="h-full rounded-pill bg-primary"
-            style={{ width: `${Math.max(2, caloriePct)}%` }}
-          />
+        <div className="text-left sm:text-right">
+          <p className="text-sm font-bold text-ink">
+            {Math.round(today.totals.calories)} / {Math.round(today.targets.calories)} kcal
+          </p>
+          <p className="text-xs text-muted">
+            {today.targets.source === "user_override"
+              ? "Custom target"
+              : "Estimated target"}
+          </p>
         </div>
-        <p className="mt-1.5 text-xs text-muted">
-          About {remainingCalories} kcal left today · estimates, not medical advice
-        </p>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <MacroBar
+      <div className="h-3 w-full overflow-hidden rounded-pill bg-surface">
+        <div
+          className="h-full rounded-pill bg-primary transition-all"
+          style={{ width: `${Math.max(today.totals.calories > 0 ? 3 : 0, caloriePct)}%` }}
+        />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <MacroCard
           label="Protein"
           value={today.totals.proteinG}
           target={today.targets.proteinG}
-          unit=" g"
           tone="bg-mint"
+          softTone="bg-mint-soft text-mint"
         />
-        <MacroBar
+        <MacroCard
           label="Carbs"
           value={today.totals.carbsG}
           target={today.targets.carbsG}
-          unit=" g"
           tone="bg-primary"
+          softTone="bg-primary-soft text-primary-strong"
         />
-        <MacroBar
+        <MacroCard
           label="Fat"
           value={today.totals.fatG}
           target={today.targets.fatG}
-          unit=" g"
           tone="bg-warning"
+          softTone="bg-warning/10 text-warning"
         />
       </div>
 
-      <div className="mt-4 rounded-xl border border-border bg-surface p-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted">
-            Food budget today
-          </span>
-          <span className="text-sm font-semibold">
-            {formatPaise(today.spendPaise)} of {formatPaise(today.dailyBudgetPaise)}
-          </span>
+      <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-0.5">
+          <p className="text-xs font-semibold text-muted">Today&apos;s food budget</p>
+          <p className="text-base font-extrabold text-ink">
+            {formatPaise(today.remainingBudgetPaise)}{" "}
+            <span className="text-xs font-medium text-muted">
+              left of {formatPaise(today.dailyBudgetPaise)}
+            </span>
+          </p>
         </div>
-        <div className="mt-2 h-2 w-full overflow-hidden rounded-pill bg-surface-raised">
-          <div
-            className={`h-full rounded-pill ${budgetPct >= 90 ? "bg-danger" : "bg-primary"}`}
-            style={{ width: `${Math.max(2, budgetPct)}%` }}
-          />
+        <div className="w-full sm:max-w-[220px]">
+          <div className="h-2.5 w-full overflow-hidden rounded-pill bg-surface-raised">
+            <div
+              className={`h-full rounded-pill transition-all ${budgetPct >= 90 ? "bg-danger" : "bg-mint"}`}
+              style={{ width: `${Math.max(today.spendPaise > 0 ? 4 : 0, budgetPct)}%` }}
+            />
+          </div>
+          <p className="mt-1 text-right text-[11px] text-muted">
+            {formatPaise(today.monthlySpendPaise)} / {formatPaise(today.monthlyBudgetPaise)} this month
+          </p>
         </div>
-        <p className="mt-1.5 text-xs text-muted">
-          {formatPaise(today.remainingBudgetPaise)} left today ·{" "}
-          {formatPaise(today.monthlySpendPaise)} of{" "}
-          {formatPaise(today.monthlyBudgetPaise)} this month
-        </p>
       </div>
     </Card>
   );

@@ -16,7 +16,7 @@ docker compose version >/dev/null
 
 if [ ! -f .env.local ]; then
   cp .env.example .env.local
-  # NutriMate is live-only. The key is filled separately; never invent one.
+  # Nutri is live-only. The key is filled separately; never invent one.
   node <<'NODE'
 const fs = require('node:fs');
 let env = fs.readFileSync('.env.local', 'utf8');
@@ -99,13 +99,13 @@ docker compose up --build -d
 
 echo
 echo "App:       http://localhost:3000"
-echo "NutriMate: http://localhost:3000/nutrimate"
+echo "Nutri: http://localhost:3000/nutri"
 echo "Health:    http://localhost:3000/api/health"
 echo "Logs:      docker compose logs -f app"
 echo "Stop app:  docker compose down"
 
 if ! grep -q '^NVIDIA_API_KEY=.' .env.local && [ -z "${NVIDIA_API_KEY:-}" ]; then
   echo
-  echo "NutriMate still needs a real NVIDIA_API_KEY in .env.local."
+  echo "Nutri still needs a real NVIDIA_API_KEY in .env.local."
   echo "Set it and rerun: bash scripts/docker-setup.sh"
 fi

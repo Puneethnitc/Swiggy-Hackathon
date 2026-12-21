@@ -15,6 +15,7 @@ const inputSchema = z.object({
   email: z.string().min(3).max(160),
   otp: z.string().min(1).max(12),
   displayName: z.string().max(80).optional(),
+  collegeName: z.string().max(120).optional(),
   mode: z.enum(["login", "signup"]).optional(),
 });
 
@@ -22,10 +23,13 @@ export async function signInWithCampusPass(
   _previous: CampusPassState,
   formData: FormData,
 ): Promise<CampusPassState> {
+  const collegeName = String(formData.get("collegeName") ?? "").trim();
+
   const parsed = inputSchema.safeParse({
     email: formData.get("email"),
     otp: formData.get("otp"),
     displayName: formData.get("displayName") || undefined,
+    collegeName: collegeName || undefined,
     mode: formData.get("mode") || undefined,
   });
 

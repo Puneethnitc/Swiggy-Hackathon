@@ -8,6 +8,8 @@ import { Skeleton } from "@/shared/ui/primitives/skeleton";
 
 type FeatureComponent = ComponentType<{ subpath: string[] }>;
 
+const componentCache = new Map<FeatureDefinition["id"], FeatureComponent>();
+
 export function FeatureMount({
   featureId,
   subpath,
@@ -16,15 +18,23 @@ export function FeatureMount({
   subpath: string[];
 }) {
   const definition = getFeatureById(featureId);
-  const [Component, setComponent] = useState<FeatureComponent | null>(null);
+  const [Component, setComponent] = useState<FeatureComponent | null>(
+    () => componentCache.get(featureId) ?? null,
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!definition) return;
+    const cached = componentCache.get(featureId);
+    if (cached) {
+      setComponent(() => cached);
+      return;
+    }
     let active = true;
     definition
       .load()
       .then((loaded) => {
+        componentCache.set(featureId, loaded.default);
         if (active) setComponent(() => loaded.default);
       })
       .catch(() => {
@@ -33,7 +43,7 @@ export function FeatureMount({
     return () => {
       active = false;
     };
-  }, [definition]);
+  }, [definition, featureId]);
 
   if (!definition) {
     return (

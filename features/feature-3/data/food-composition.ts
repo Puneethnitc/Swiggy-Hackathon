@@ -8,7 +8,7 @@
  * Sources: Indian Food Composition Tables (IFCT 2017, ICMR-NIN) and USDA
  * FoodData Central (SR Legacy / FoodData Central entries), rounded.
  */
-export const FOOD_COMPOSITION_VERSION = "nutrimate-ref-2026-12-v1";
+export const FOOD_COMPOSITION_VERSION = "nutri-ref-2026-12-v1";
 
 export interface CompositionEntry {
   key: string;

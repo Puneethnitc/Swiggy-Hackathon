@@ -22,7 +22,7 @@ function mapNotificationRow(raw: unknown): NotificationItem {
     id: asString(row.id),
     dedupeKey: asString(row.dedupe_key),
     kind: asString(row.kind, "reminder"),
-    title: asString(row.title, "NutriMate"),
+    title: asString(row.title, "Nutri"),
     body: asString(row.body),
     status: asString(row.status, "unread") as NotificationItem["status"],
     createdAt: asString(row.created_at, new Date().toISOString()),

@@ -92,7 +92,7 @@ Builders Club ₹1000 order cap, and do not poll tracking faster than documented
 
 ## Handoff contract
 
-MessPass can link into this feature with:
+Other features can link into this feature with:
 
 ```text
 /group-orders/new?storeId=&storeName=&itemId=&itemName=&price=

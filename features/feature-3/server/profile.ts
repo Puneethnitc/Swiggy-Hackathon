@@ -142,7 +142,7 @@ export async function deleteFeature3Data(userId: string): Promise<void> {
   for (const table of tables) {
     const { error } = await db.from(table).delete().eq("user_id", userId);
     if (error) {
-      throw new Error(`NutriMate data delete failed (${table}): ${error.message}`);
+      throw new Error(`Nutri data delete failed (${table}): ${error.message}`);
     }
   }
 }

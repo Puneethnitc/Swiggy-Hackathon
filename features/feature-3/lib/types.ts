@@ -203,6 +203,25 @@ export interface NutritionEstimate {
   note: string;
 }
 
+export interface RecommendationCartRef {
+  restaurantId?: string;
+  menuItemId?: string;
+  spinId?: string;
+  skuId?: string;
+}
+
+export interface CartAddResult {
+  vertical: "food" | "instamart";
+  addedName: string;
+  targetQuantity: number;
+  totalItems: number;
+  restaurantName?: string;
+  itemTotalPaise: number;
+  deliveryFeePaise: number;
+  totalPaise: number;
+  verifiedAt: string;
+}
+
 export interface RecommendationCard {
   id: string;
   vertical: Vertical;
@@ -215,10 +234,12 @@ export interface RecommendationCard {
   etaMinutes?: number;
   rating?: number;
   isVeg?: boolean;
+  imageUrl?: string;
   description?: string;
   areaName?: string;
   cuisines?: string[];
   distanceKm?: number;
+  cart?: RecommendationCartRef;
   why: string[];
   fetchedAt: string;
   nutritionEstimate: NutritionEstimate;
@@ -285,7 +306,7 @@ export type ActionResult<T> =
   | { ok: true; data: T }
   | { ok: false; code: ErrorCode; error: string };
 
-export type NutriMateState =
+export type NutriState =
   | { status: "config-error"; missing: string[]; message: string }
   | { status: "campus-required" }
   | { status: "error"; message: string }

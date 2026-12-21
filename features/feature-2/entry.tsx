@@ -30,8 +30,14 @@ function navigate(path: string): void {
   window.location.assign(path);
 }
 
+let cachedReadyActor: Actor | null = null;
+
 export default function GroupOrdersEntry({ subpath }: { subpath: string[] }) {
-  const [boot, setBoot] = useState<BootState>({ status: "loading" });
+  const [boot, setBoot] = useState<BootState>(() =>
+    cachedReadyActor
+      ? { status: "ready", actor: cachedReadyActor }
+      : { status: "loading" },
+  );
 
   const establish = useCallback(async (session: ReadySession) => {
     const supabase = getSupabaseBrowserClient();
@@ -40,14 +46,16 @@ export default function GroupOrdersEntry({ subpath }: { subpath: string[] }) {
       refresh_token: session.refreshToken,
     });
     if (error) throw new Error(error.message);
+    cachedReadyActor = session.actor;
     setBoot({ status: "ready", actor: session.actor });
   }, []);
 
   const bootSession = useCallback(
     async (showLoading = true) => {
-      if (showLoading) setBoot({ status: "loading" });
+      if (showLoading && !cachedReadyActor) setBoot({ status: "loading" });
       const result = await ensureSession();
       if (!result.ok) {
+        cachedReadyActor = null;
         if (result.reason === "no-campus-pass") {
           try {
             await getSupabaseBrowserClient().auth.signOut();

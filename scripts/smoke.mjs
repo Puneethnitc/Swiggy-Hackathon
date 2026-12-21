@@ -38,10 +38,9 @@ async function waitForServer(timeoutMs = 45_000) {
 }
 
 const checks = [
-  { path: "/", status: 200, contains: "Feature modules" },
-  { path: "/messpass", status: 200, contains: "MessPass" },
+  { path: "/", status: 200, contains: "Swiggy Campus" },
   { path: "/group-orders", status: 200, contains: "Group Orders" },
-  { path: "/coming-soon", status: 200, contains: "Coming Soon" },
+  { path: "/nutri", status: 200, contains: "Nutri" },
   { path: "/api/health", status: 200, contains: '"ok":true' },
   { path: "/definitely-not-a-route", status: 404, contains: "not here" },
 ];

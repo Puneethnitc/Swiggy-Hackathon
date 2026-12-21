@@ -1,4 +1,4 @@
-export const MEAL_EXTRACTION_PROMPT_VERSION = "nutrimate-meal-v1";
+export const MEAL_EXTRACTION_PROMPT_VERSION = "nutri-meal-v1";
 
 export const MEAL_TEXT_SYSTEM_PROMPT = `You extract meal items from a student's food note for nutrition logging.
 Return ONLY strict JSON matching:
@@ -40,7 +40,7 @@ export function mealPhotoUserPrompt(note?: string): string {
     : "Identify the food in this meal photo and estimate the visible portion.";
 }
 
-export const ASSISTANT_PLANNER_SYSTEM_PROMPT = `You plan one turn for NutriMate, a food, nutrition, budget, and live Swiggy discovery assistant for students.
+export const ASSISTANT_PLANNER_SYSTEM_PROMPT = `You plan one turn for Nutri, a food, nutrition, budget, and live Swiggy discovery assistant for students.
 Return ONLY strict JSON matching:
 {
   "intent": "log_meal" | "recommend_food" | "recommend_snack" | "recommend_dineout" | "show_progress" | "weekly_report" | "import_orders" | "order_action" | "off_topic",

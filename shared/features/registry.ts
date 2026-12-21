@@ -6,15 +6,6 @@ import type { FeatureDefinition } from "@/shared/features/types";
  */
 export const FEATURES: FeatureDefinition[] = [
   {
-    id: "feature-1",
-    path: "/messpass",
-    label: "MessPass",
-    blurb: "Scan the mess menu and escape to three sub-₹120 deals.",
-    accent: "primary",
-    status: "ready",
-    load: () => import("@/features/feature-1/entry"),
-  },
-  {
     id: "feature-2",
     path: "/group-orders",
     label: "Group Orders",
@@ -25,9 +16,9 @@ export const FEATURES: FeatureDefinition[] = [
   },
   {
     id: "feature-3",
-    path: "/nutrimate",
-    label: "NutriMate",
-    blurb: "Personal food memory and live Swiggy nutrition recommendations.",
+    path: "/nutri",
+    label: "Nutri",
+    blurb: "Track your meals and get food ideas that fit your goals.",
     accent: "neutral",
     status: "ready",
     load: () => import("@/features/feature-3/entry"),

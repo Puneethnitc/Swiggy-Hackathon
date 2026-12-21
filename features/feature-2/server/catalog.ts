@@ -84,7 +84,7 @@ export function toMcpMessage(error: unknown): string {
       return "Swiggy is rate-limiting requests (429). Wait a few seconds and retry.";
     }
     if (error.code === "AUTH_REQUIRED") {
-      return "Live Swiggy MCP needs an OAuth connection. Connect Swiggy from the order page.";
+      return "Connect Swiggy from the order page to see live restaurants.";
     }
     if (error.code === "TIMEOUT" || error.code === "UNAVAILABLE") {
       return "Swiggy did not respond. Check the connection and retry.";

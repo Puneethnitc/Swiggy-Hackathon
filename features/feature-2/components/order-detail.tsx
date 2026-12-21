@@ -714,8 +714,8 @@ export function OrderDetail({
             <>
               <h2 className="text-lg font-semibold">Connect Swiggy to place</h2>
               <p className="text-sm text-muted">
-                Live placement requires a Swiggy connection. Connect as the host
-                to create real orders.
+                Connect Swiggy to place the combined order. The host confirms it
+                before it goes through.
               </p>
               <Link
                 href="/api/auth/swiggy/connect"
