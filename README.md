@@ -163,8 +163,4 @@ npm run build
 
 ---
 
-## Mode Notes
 
-- **Group Orders** supports both `mock` mode (deterministic local fixtures, offline-safe) and `live` mode (real Swiggy MCP catalogs & carts).
-- **Nutri** is **live-only** — it requires `SWIGGY_MCP_MODE=live`, `NVIDIA_NIM_MODE=live`, `NVIDIA_API_KEY`, and Supabase server credentials, and surfaces real errors instead of inventing fake recommendations.
-- More feature-specific details live in [features/feature-2/README.md](features/feature-2/README.md) and [features/feature-3/README.md](features/feature-3/README.md).
